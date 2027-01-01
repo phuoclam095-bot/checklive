@@ -516,6 +516,15 @@
     if (offWatches.length) meta.push('<span class="meta-chip" title="Không theo dõi thay đổi các mục này">🔕 Bỏ theo dõi: ' + esc(offWatches.join(', ')) + '</span>');
     if (!meta.length) meta.push('<span class="meta-chip">🕒 Chưa có lần kiểm tra nào</span>');
 
+    var watchOn = function (v) { return v !== false; };
+    var watchHtml =
+      '<div class="watch-toggles" role="group" aria-label="Bật/tắt theo dõi thay đổi của nick">' +
+        '<span class="watch-label">Theo dõi thay đổi:</span>' +
+        '<button class="watch-toggle' + (watchOn(t.watch_name) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="name" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_name) ? 'true' : 'false') + '" title="Bật/tắt theo dõi tên hiển thị">👤 Tên: ' + (watchOn(t.watch_name) ? 'Bật' : 'Tắt') + '</button>' +
+        '<button class="watch-toggle' + (watchOn(t.watch_avatar) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="avatar" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_avatar) ? 'true' : 'false') + '" title="Bật/tắt theo dõi ảnh đại diện">🖼 Ảnh: ' + (watchOn(t.watch_avatar) ? 'Bật' : 'Tắt') + '</button>' +
+        '<button class="watch-toggle' + (watchOn(t.watch_verified) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="verified" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_verified) ? 'true' : 'false') + '" title="Bật/tắt theo dõi tích xanh">☑️ Tích xanh: ' + (watchOn(t.watch_verified) ? 'Bật' : 'Tắt') + '</button>' +
+      '</div>';
+
     var toggleLabel = t.paused ? '▶️ Theo dõi tiếp' : '⏸ Tạm dừng';
     var toggleClass = t.paused ? ' chip-resume' : ' chip-pause';
     var actions =
@@ -552,6 +561,7 @@
         '<span class="ico" aria-hidden="true">🔗</span><span class="link-text">' + esc(prettyUrl(t.url)) + '</span>' + ARROW_SVG +
       '</a>' +
       '<div class="meta">' + meta.join('') + '</div>' +
+      watchHtml +
       actions +
     '</article>';
   }
@@ -1742,8 +1752,31 @@
       else toast('warn', '📤', 'Không sao chép được', 'Hãy mở Facebook rồi sao chép link thủ công.');
     });
   }
-  function handleCardAction(act, url) {
+  function handleCardAction(act, url, field) {
     var t = findTarget(url);
+    if (act === 'watch') {
+      if (!t) return;
+      var fld = String(field || '').toLowerCase();
+      if (['name', 'avatar', 'verified'].indexOf(fld) === -1) return;
+      var nextName = t.watch_name !== false;
+      var nextAvatar = t.watch_avatar !== false;
+      var nextVerified = t.watch_verified !== false;
+      var wasOn = fld === 'name' ? nextName : (fld === 'avatar' ? nextAvatar : nextVerified);
+      if (fld === 'name') nextName = !nextName;
+      else if (fld === 'avatar') nextAvatar = !nextAvatar;
+      else nextVerified = !nextVerified;
+      var fieldTitle = fld === 'name' ? 'tên hiển thị' : (fld === 'avatar' ? 'ảnh đại diện' : 'tích xanh');
+      tryAction('edit', url, {
+        name: t.display_name || '',
+        note: t.note == null ? '' : String(t.note),
+        alert_mode: t.alert_mode || 'all',
+        label: t.label == null ? '' : String(t.label),
+        watch_name: nextName,
+        watch_avatar: nextAvatar,
+        watch_verified: nextVerified
+      }, { tone: wasOn ? 'warn' : 'live', ico: wasOn ? '🔕' : '🔔', title: (wasOn ? 'Đã tắt theo dõi ' : 'Đã bật theo dõi ') + fieldTitle, text: displayName(t) + ' — thay đổi được lưu ngay.' });
+      return;
+    }
     if (act === 'share') { shareTarget(url); return; }
     if (act === 'edit') { openEdit(url); return; }
     if (act === 'history') { openHistory(url); return; }
@@ -3124,7 +3157,7 @@
     if (listEl) listEl.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-act]') : null;
       if (!b) return;
-      handleCardAction(b.getAttribute('data-act'), b.getAttribute('data-url'));
+      handleCardAction(b.getAttribute('data-act'), b.getAttribute('data-url'), b.getAttribute('data-field'));
     });
     var theme = $('#btn-theme');
     if (theme) theme.addEventListener('click', toggleTheme);
