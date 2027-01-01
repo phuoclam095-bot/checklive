@@ -1087,7 +1087,7 @@
     state.giftBusy = true;
     setGiftHint('Đang kiểm tra mã quà tặng…', '');
     var btn = $('#pay-gift-apply'); if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra…'; }
-    webCall({ op: 'gift_check', code: code, months: payMonthsNow() }).then(function (res) {
+    webCall({ op: 'gift_check', gift_code: code, months: payMonthsNow() }).then(function (res) {
       state.giftBusy = false;
       if (btn) { btn.disabled = false; btn.textContent = 'Áp dụng'; }
       if (res && res.error === 'auth') { authExpired(); return; }
