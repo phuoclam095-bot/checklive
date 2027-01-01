@@ -39,6 +39,8 @@ create table if not exists public.checklive_gift_codes (
   updated_at timestamptz not null default now()
 );
 alter table public.checklive_gift_codes add column if not exists min_amount integer not null default 0;
+alter table public.checklive_gift_codes add column if not exists banner_enabled boolean not null default false;
+alter table public.checklive_gift_codes add column if not exists banner_text text;
 create table if not exists public.checklive_gift_redemptions (
   id bigserial primary key,
   code text not null,
@@ -855,7 +857,7 @@ begin
   if v_action = 'list' then
     select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into v_items
       from (
-        select g.code, g.discount_type, g.value, g.max_uses, g.used_count,
+        select g.code, g.discount_type, g.value, g.max_uses, g.used_count, g.banner_enabled, coalesce(g.banner_text, '') as banner_text,
           (select count(*)::int from public.checklive_payments p
             where p.gift_code = g.code and p.status = 'pending' and p.expires_at > now()) as pending_count,
           g.active,
@@ -929,6 +931,121 @@ $$;
 revoke all on function public.checklive_admin_gift(text, text, text, text, integer, integer, double precision, text, boolean) from public, anon, authenticated;
 grant execute on function public.checklive_admin_gift(text, text, text, text, integer, integer, double precision, text, boolean) to service_role;
 
+-- N2) Banner quảng cáo mã quà tặng trên web (admin bật/tắt) ---------------------
+alter table public.checklive_gift_codes add column if not exists banner_enabled boolean not null default false;
+alter table public.checklive_gift_codes add column if not exists banner_text text;
+
+create or replace function public.checklive_admin_gift_banner(
+  p_admin_uid text,
+  p_code text,
+  p_enabled boolean default true,
+  p_text text default null
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_uid text := btrim(coalesce(p_admin_uid, ''));
+  v_code text := upper(btrim(coalesce(p_code, '')));
+  v_enabled boolean := coalesce(p_enabled, true);
+  v_text_in text := left(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g')), 300);
+  v_admin text;
+  v_locked boolean := false;
+  v_type text;
+  v_value int;
+  v_note text;
+  v_expires timestamptz;
+  v_banner text;
+begin
+  if v_uid !~ '^-?[0-9]{3,30}$' then
+    return jsonb_build_object('ok', false, 'error', 'uid');
+  end if;
+  select btrim(coalesce((select value from public.checklive_settings where key = 'telegram_chat_id'), '')) into v_admin;
+  select coalesce((
+    select case when btrim(coalesce(value, '0')) ~ '^[0-9]+$'
+                then btrim(value)::bigint > floor(extract(epoch from now()))
+                else false end
+      from public.checklive_settings where key = 'admin_lock_until'
+  ), false) into v_locked;
+  if v_admin = '' or v_uid <> v_admin or v_locked then
+    return jsonb_build_object('ok', false, 'error', 'admin');
+  end if;
+  if v_code = '' then
+    return jsonb_build_object('ok', false, 'error', 'code');
+  end if;
+  select discount_type, value, note, expires_at into v_type, v_value, v_note, v_expires
+    from public.checklive_gift_codes where code = v_code;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'not_found');
+  end if;
+  if v_text_in = '' then
+    v_banner := '🎁 Mã quà tặng ' || v_code || ': giảm ' ||
+      case when lower(coalesce(v_type, 'amount')) = 'percent'
+           then (coalesce(v_value, 0)::text || '%')
+           else (replace(to_char(coalesce(v_value, 0), 'FM999,999,999'), ',', '.') || 'đ')
+      end ||
+      ' khi thanh toán VietQR' ||
+      case when v_expires is not null
+           then (' · hạn ' || to_char(v_expires at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM/YYYY'))
+           else '' end ||
+      case when coalesce(btrim(v_note), '') <> '' then (' · ' || left(btrim(v_note), 120)) else '' end ||
+      '.';
+  else
+    v_banner := v_text_in;
+  end if;
+  if v_enabled then
+    update public.checklive_gift_codes
+       set banner_enabled = false, updated_at = now()
+     where banner_enabled = true and code <> v_code;
+  end if;
+  update public.checklive_gift_codes
+     set banner_enabled = v_enabled,
+         banner_text = nullif(left(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g')), 300), ''),
+         updated_at = now()
+   where code = v_code;
+  return jsonb_build_object('ok', true, 'code', v_code, 'banner_enabled', v_enabled,
+    'banner_text', case when v_enabled then v_banner else '' end);
+end;
+$$;
+revoke all on function public.checklive_admin_gift_banner(text, text, boolean, text) from public, anon, authenticated;
+grant execute on function public.checklive_admin_gift_banner(text, text, boolean, text) to service_role;
+
+-- Trả banner mã quà tặng đang bật cho trang web (chỉ mã còn hiệu lực)
+create or replace function public.checklive_gift_banner()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('ok', true, 'banners', coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb))
+  from (
+    select g.code, g.discount_type, g.value,
+           coalesce(nullif(btrim(g.banner_text), ''),
+             '🎁 Mã quà tặng ' || g.code || ': giảm ' ||
+             case when lower(coalesce(g.discount_type, 'amount')) = 'percent'
+                  then (coalesce(g.value, 0)::text || '%')
+                  else (replace(to_char(coalesce(g.value, 0), 'FM999,999,999'), ',', '.') || 'đ')
+             end ||
+             ' khi thanh toán VietQR' ||
+             case when g.expires_at is not null
+                  then (' · hạn ' || to_char(g.expires_at at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM/YYYY'))
+                  else '' end || '.'
+           ) as text,
+           case when g.expires_at is not null then floor(extract(epoch from g.expires_at)) else null end as expires_at,
+           g.created_at
+      from public.checklive_gift_codes g
+     where coalesce(g.banner_enabled, false) = true
+       and coalesce(g.active, true) = true
+       and (g.expires_at is null or g.expires_at > now())
+       and (g.max_uses is null or g.used_count < g.max_uses)
+     order by g.created_at desc
+     limit 3
+  ) x;
+$$;
+revoke all on function public.checklive_gift_banner() from public, anon, authenticated;
+grant execute on function public.checklive_gift_banner() to service_role;
 -- O) Báo cáo chuyển trạng thái LIVE ↔ DIE (chỉ đếm lần đổi trạng thái thật) ------
 create or replace function public.checklive_transition_report(p_uid text, p_query text default null)
 returns jsonb
