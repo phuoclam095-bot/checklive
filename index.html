@@ -27,7 +27,7 @@
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <!-- Cấu hình + ứng dụng -->
   <script src="js/config.js?v=11" defer></script>
-  <script src="js/app.js?v=38" defer></script>
+  <script src="js/app.js?v=39" defer></script>
 </head>
 <body>
   <div class="orb orb-a" aria-hidden="true"></div>
@@ -471,6 +471,7 @@
           <span>Nick đang báo sai (không bắt buộc)</span>
           <select id="error-target"><option value="">— Không chọn nick cụ thể —</option></select>
         </label>
+        <p class="form-hint" id="error-target-info" hidden></p>
         <textarea id="error-message" rows="3" maxlength="1500" placeholder="Ví dụ: Nick đang LIVE nhưng hệ thống báo DIE…"></textarea>
         <p class="form-hint" id="error-hint" hidden></p>
         <div class="form-actions">
