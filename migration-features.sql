@@ -70,6 +70,7 @@ create table if not exists public.checklive_feedback (
 );
 create index if not exists checklive_feedback_created_idx on public.checklive_feedback (created_at desc);
 create index if not exists checklive_feedback_status_idx on public.checklive_feedback (status);
+alter table public.checklive_feedback add column if not exists target_uid text;
 
 -- E) Khoá quyền các bảng mới (chỉ service_role / hàm security definer dùng) ---
 alter table public.checklive_gift_codes enable row level security;
@@ -1243,6 +1244,9 @@ declare
   v_owner text;
   v_name text;
   v_status text;
+  v_fb_uid text;
+  v_handle text;
+  v_target_uid text := '';
   v_id bigint;
   v_admin text;
   v_token text;
@@ -1258,7 +1262,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'message', 'message', 'Nội dung quá ngắn — vui lòng nhập ít nhất 3 ký tự.');
   end if;
   if v_url <> '' then
-    select owner_uid, display_name, status into v_owner, v_name, v_status
+    select owner_uid, display_name, status, fb_uid, handle into v_owner, v_name, v_status, v_fb_uid, v_handle
       from public.checklive_targets where url = v_url;
     if not found then
       return jsonb_build_object('ok', false, 'error', 'target', 'message', 'Không tìm thấy nick này trong danh sách theo dõi.');
@@ -1267,6 +1271,7 @@ begin
     if coalesce(v_owner, '') <> v_uid and not (v_admin <> '' and v_uid = v_admin) then
       return jsonb_build_object('ok', false, 'error', 'target', 'message', 'Không tìm thấy nick này trong danh sách theo dõi.');
     end if;
+    v_target_uid := coalesce(nullif(btrim(v_fb_uid), ''), nullif(btrim(v_handle), ''), '');
   end if;
   select count(*) into v_recent from public.checklive_feedback where uid = v_uid and created_at > now() - interval '10 minutes';
   if v_recent >= 10 then
@@ -1276,8 +1281,8 @@ begin
   if v_gap then
     return jsonb_build_object('ok', false, 'error', 'rate', 'message', 'Bạn gửi hơi nhanh — vui lòng thử lại sau vài giây.');
   end if;
-  insert into public.checklive_feedback (uid, kind, url, message, target_name, target_status)
-  values (v_uid, v_kind, nullif(v_url, ''), v_msg, nullif(v_name, ''), nullif(v_status, ''))
+  insert into public.checklive_feedback (uid, kind, url, message, target_name, target_status, target_uid)
+  values (v_uid, v_kind, nullif(v_url, ''), v_msg, nullif(v_name, ''), nullif(v_status, ''), nullif(v_target_uid, ''))
   returning id into v_id;
   -- Báo ngay cho admin qua Telegram (không làm lỗi thao tác gửi nếu bot chưa cấu hình)
   begin
@@ -1348,6 +1353,7 @@ begin
                      where s.channel = 'telegram' and s.uid = f.uid limit 1), '') as sender_name,
           f.kind, coalesce(f.url, '') as url, f.message,
           coalesce(f.target_name, '') as target_name, coalesce(f.target_status, '') as target_status,
+          coalesce(f.target_uid, '') as target_uid,
           f.status, coalesce(f.admin_note, '') as admin_note,
           floor(extract(epoch from f.created_at)) as created_at
         from public.checklive_feedback f

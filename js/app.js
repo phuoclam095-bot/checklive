@@ -2513,19 +2513,41 @@
     el.hidden = !message;
     el.textContent = message || '';
   }
+  function supportPlatformLabel(t) {
+    var pf = String((t && t.platform) || 'facebook').toLowerCase();
+    return pf === 'instagram' ? 'Instagram' : (pf === 'tiktok' ? 'TikTok' : 'Facebook');
+  }
+  function supportTargetUid(t) {
+    if (!t) return '';
+    var u = uidOf(t);
+    if (u) return u;
+    return t.handle ? ('@' + String(t.handle)) : '';
+  }
+  function updateSupportTargetPreview() {
+    var sel = $('#error-target');
+    var info = $('#error-target-info');
+    if (!info) return;
+    var t = sel ? findTarget(String(sel.value || '')) : null;
+    if (!t) { info.hidden = true; info.textContent = ''; return; }
+    info.hidden = false;
+    info.textContent = 'Đang chọn: ' + displayName(t) + (t.label ? (' 🏷 ' + t.label) : '') + ' · ' + supportPlatformLabel(t) + ' · 🆔 ' + (supportTargetUid(t) || 'chưa có UID') + ' · 🔗 ' + t.url;
+  }
   function populateSupportTargets(selectedUrl) {
     var sel = $('#error-target');
     if (!sel) return;
     var rows = state.targets || [];
     var html = '<option value="">— Không chọn nick cụ thể —</option>' + rows.map(function (t) {
-      return '<option value="' + esc(t.url) + '">' + esc(displayName(t) + (t.label ? (' 🏷 ' + t.label) : '')) + '</option>';
+      var uidTxt = supportTargetUid(t) || 'chưa có UID';
+      return '<option value="' + esc(t.url) + '">' + esc('[' + supportPlatformLabel(t) + '] ' + displayName(t) + (t.label ? (' 🏷 ' + t.label) : '') + ' · 🆔 ' + uidTxt) + '</option>';
     }).join('');
     sel.innerHTML = html;
     if (selectedUrl && rows.some(function (t) { return t.url === selectedUrl; })) sel.value = selectedUrl;
+    updateSupportTargetPreview();
   }
   function openSupportModal(opts) {
     opts = opts || {};
     populateSupportTargets(opts.url || '');
+    updateSupportTargetPreview();
     setSupportHint('#feedback-hint', '');
     setSupportHint('#error-hint', '');
     if (opts.kind === 'error') {
@@ -2563,7 +2585,7 @@
         return;
       }
       if (msgEl) msgEl.value = '';
-      if (kind === 'error' && targetEl) targetEl.value = '';
+      if (kind === 'error' && targetEl) { targetEl.value = ''; updateSupportTargetPreview(); }
       setSupportHint(hintId, '✅ ' + (kind === 'error' ? 'Đã gửi báo lỗi trạng thái tới quản trị viên. Cảm ơn bạn!' : 'Đã gửi góp ý tới quản trị viên. Cảm ơn bạn!'));
       toast('live', kind === 'error' ? '⚠️' : '📨', kind === 'error' ? 'Đã gửi báo lỗi trạng thái' : 'Đã gửi góp ý', 'Quản trị viên sẽ kiểm tra và phản hồi sớm.');
       setTimeout(function () { closeModal('#support-modal'); }, 900);
@@ -2844,7 +2866,7 @@
             var id = String(f.id);
             return '<li class="admin-feedback-item"><div class="admin-feedback-head"><strong>' + esc(kindLabel) + '</strong> · ' + esc(stLabel) +
               ' · 👤 ' + esc(String(f.sender_name || '(chưa có tên)')) + ' (UID ' + esc(String(f.uid || '')) + ') · <small>' + esc(fmtAbs(f.created_at)) + '</small></div>' +
-              (f.url ? '<div class="form-hint">🔗 ' + esc(String(f.target_name || '')) + ' — ' + esc(String(f.url)) + (f.target_status ? (' · trạng thái: ' + esc(String(f.target_status))) : '') + '</div>' : '') +
+              (f.url ? '<div class="form-hint">🔗 ' + esc(String(f.target_name || '')) + (f.target_uid ? (' · 🆔 ' + esc(String(f.target_uid))) : '') + ' — ' + esc(String(f.url)) + (f.target_status ? (' · trạng thái: ' + esc(String(f.target_status))) : '') + '</div>' : '') +
               '<div class="admin-feedback-msg">' + esc(String(f.message || '')) + '</div>' +
               (f.admin_note ? ('<div class="form-hint">📝 Ghi chú admin: ' + esc(String(f.admin_note)) + '</div>') : '') +
               '<div class="admin-feedback-actions">' +
@@ -3221,6 +3243,8 @@
     if (fbSubmit) fbSubmit.addEventListener('click', function () { submitUserFeedback('feedback'); });
     var errSubmit = $('#error-submit');
     if (errSubmit) errSubmit.addEventListener('click', function () { submitUserFeedback('error'); });
+    var errTarget = $('#error-target');
+    if (errTarget) errTarget.addEventListener('change', updateSupportTargetPreview);
     var adminExport = $('#admin-export');
     if (adminExport) adminExport.addEventListener('click', exportAdminCsv);
     bindAdminEvents();
