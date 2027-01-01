@@ -1736,13 +1736,14 @@ begin
         (a.uid = v_admin) as is_admin,
         coalesce(m.locked, false) as locked,
         case
+          when a.uid = v_admin then 'admin'
           when coalesce(m.locked, false) then 'locked'
           when m.paid_until is not null and m.paid_until > now() then 'paid'
           when m.trial_ends_at is not null and m.trial_ends_at > now()
                and coalesce(m.paid_until, now() - interval '1 second') <= now() then 'trial'
           else 'expired'
         end as access,
-        case when m.paid_until is not null then floor(extract(epoch from m.paid_until)) else null end as paid_until,
+        case when a.uid = v_admin then null when m.paid_until is not null then floor(extract(epoch from m.paid_until)) else null end as paid_until,
         count(t.url)::int as target_count,
         count(distinct coalesce(nullif(btrim(t.fb_uid), ''), nullif(btrim(t.handle), '')))::int as uid_count,
         coalesce(jsonb_agg(jsonb_build_object(
@@ -3406,13 +3407,14 @@ begin
         (a.uid = v_admin) as is_admin,
         coalesce(m.locked, false) as locked,
         case
+          when a.uid = v_admin then 'admin'
           when coalesce(m.locked, false) then 'locked'
           when m.paid_until is not null and m.paid_until > now() then 'paid'
           when m.trial_ends_at is not null and m.trial_ends_at > now()
                and coalesce(m.paid_until, now() - interval '1 second') <= now() then 'trial'
           else 'expired'
         end as access,
-        case when m.paid_until is not null then floor(extract(epoch from m.paid_until)) else null end as paid_until,
+        case when a.uid = v_admin then null when m.paid_until is not null then floor(extract(epoch from m.paid_until)) else null end as paid_until,
         count(t.url)::int as target_count,
         count(distinct coalesce(nullif(btrim(t.fb_uid), ''), nullif(btrim(t.handle), '')))::int as uid_count,
         coalesce(jsonb_agg(jsonb_build_object(

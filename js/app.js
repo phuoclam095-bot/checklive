@@ -2544,7 +2544,7 @@
     if (!users.length) {
       html += '<p class="form-hint">Chưa có tài khoản Telegram nào.</p>';
     } else {
-      var accessText = { paid: '✅ Gói còn hạn', trial: '🎁 Đang dùng thử', expired: '⏳ Hết hạn', locked: '🔒 Đã khoá' };
+      var accessText = { admin: '♾ Admin vĩnh viễn · miễn phí', paid: '✅ Gói còn hạn', trial: '🎁 Đang dùng thử', expired: '⏳ Hết hạn', locked: '🔒 Đã khoá' };
       html += users.map(function (u) {
         var list = Array.isArray(u.targets) ? u.targets : [];
         var tuid = String(u.telegram_uid || '').trim();
@@ -2552,8 +2552,8 @@
         var head = '<div class="admin-user-head"><strong>' + esc(u.name || '(chưa có tên)') + '</strong>' +
           '<span class="meta-chip">🆔 Telegram: <b>' + esc(tuid) + '</b></span>' +
           (u.is_admin ? '<span class="meta-chip">👑 Admin</span>' : '') +
-          '<span class="meta-chip">' + esc(accessText[u.access] || 'Chưa rõ') + '</span>' +
-          (u.paid_until ? '<span class="meta-chip">📅 Hạn: ' + esc(fmtAbs(u.paid_until)) + '</span>' : '') +
+          '<span class="meta-chip">' + esc(accessText[u.is_admin ? 'admin' : u.access] || 'Chưa rõ') + '</span>' +
+          ((!u.is_admin && u.paid_until) ? '<span class="meta-chip">📅 Hạn: ' + esc(fmtAbs(u.paid_until)) + '</span>' : '') +
           '<span class="meta-chip">📋 <b>' + esc(String(Number(u.target_count || 0))) + '</b> nick · <b>' + esc(String(Number(u.uid_count || 0))) + '</b> UID</span></div>';
         var controls = '';
         if (!u.is_admin && tuid) {
