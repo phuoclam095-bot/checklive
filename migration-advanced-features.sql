@@ -677,8 +677,8 @@ begin
     select btrim(coalesce((select value from public.checklive_settings where key = 'onesignal_api_key'), '')) into v_api_key;
     if v_app_id <> '' and v_api_key <> '' and v_paid is not null and r.uid ~ '^-?[0-9]{3,30}$' then
       select btrim(coalesce((select value from public.checklive_settings where key = 'site_url'), '')) into v_site;
-      if v_site = '' or v_site ~* 'chonanhnhanh[.]vn' then
-        v_site := 'https://huithienthanh.vercel.app/checklive';
+      if v_site = '' or v_site ~* 'chonanhnhanh[.]vn' or v_site ~* 'vercel[.]app' then
+        v_site := 'https://checklive.online';
       end if;
       v_push_title := '✅ CheckLive — Thanh toán thành công';
       v_push_body := 'Đã cộng ' || r.days || ' ngày · Hạn sử dụng đến '
@@ -951,8 +951,8 @@ begin
     select btrim(coalesce((select value from public.checklive_settings where key = 'onesignal_api_key'), '')) into v_api_key;
     if v_app_id <> '' and v_api_key <> '' and v_paid is not null and r.uid ~ '^-?[0-9]{3,30}$' then
       select btrim(coalesce((select value from public.checklive_settings where key = 'site_url'), '')) into v_site;
-      if v_site = '' or v_site ~* 'chonanhnhanh[.]vn' then
-        v_site := 'https://huithienthanh.vercel.app/checklive';
+      if v_site = '' or v_site ~* 'chonanhnhanh[.]vn' or v_site ~* 'vercel[.]app' then
+        v_site := 'https://checklive.online';
       end if;
       v_push_title := '✅ CheckLive — Thanh toán thành công';
       v_push_body := 'Đã cộng ' || r.days || ' ngày · Hạn sử dụng đến '

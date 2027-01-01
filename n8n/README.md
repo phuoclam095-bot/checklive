@@ -104,7 +104,7 @@ on conflict (url) do nothing;
   - `⏸ Tạm dừng` / `▶️ Tiếp tục` → đặt `paused = true/false` và đổi nút tương ứng ngay trên tin nhắn.
   - `🔗 Mở link` → nút URL mở trực tiếp link gốc của nick.
   - `🗑 Xóa theo dõi` → hiện bước xác nhận `✅ Xác nhận xóa` / `❌ Hủy` (bấm nhầm không mất nick); xác nhận mới xoá khỏi `checklive_targets`. Sau khi xoá còn nút `➕ Thêm theo dõi tiếp` + `📋 Danh sách`.
-  - `🌐 Mở trên web` → mở `https://huithienthanh.vercel.app/checklive/?nick=<link nick>` để xem lịch sử, giờ yên tĩnh, cảnh báo riêng từng nick…
+  - `🌐 Mở trên web` → mở `https://checklive.online/?nick=<link nick>` để xem lịch sử, giờ yên tĩnh, cảnh báo riêng từng nick…
   - `📋 Danh sách` → gửi lại `/list` (kèm nút cho từng nick).
   - `➕ Thêm theo dõi tiếp` → **thêm lại nick vào bảng theo dõi / bật lại theo dõi**: nếu nick còn trong bảng (đang tạm dừng) thì `paused = false`; nếu đã bị xoá thì bot dựng lại thông tin từ chính tin cảnh báo / bảng điều khiển (`🔗 Link`, `Tên FB|Instagram|TikTok`, `UID …`, `Ghi chú`) rồi `INSERT` lại đúng nền tảng (trạng thái `pending`, lượt quét kế tiếp ≤1 phút sẽ kiểm tra và cảnh báo lại nếu cần). Nếu không đủ thông tin, bot trả lời “Không đủ thông tin để thêm lại — hãy gửi /add <link>”.
   - Nút dùng `md5(url)` (do `Lấy danh sách nick` tính bằng `md5(url) AS url_key`) nên không cần đổi cấu trúc bảng; bot xử lý `callback_query` (Telegram Trigger bật nhận `callback_query`), kiểm tra quyền chủ nick/admin ở cả code lẫn SQL (`owner_uid = actor_uid OR is_admin`) rồi trả lời `answerCallbackQuery` + sửa nút bằng `editMessageReplyMarkup`.
@@ -270,3 +270,14 @@ Muốn có **cả hai**: chạy web CheckLive trên máy (hoặc Tunnel) → Cà
 - Webhook `POST /webhook/checklive-web` là endpoint công khai (giống mọi webhook n8n) nhưng **mọi op dữ liệu đều cần token phiên hợp lệ** (trừ `login_start`/`login_check`/`logout`): token phiên chỉ được cấp sau khi chính tài khoản Telegram bấm Start xác nhận mã `?start=cl_<mã>` trong bot (UID thật `from.id`); server tự suy ra UID từ token, **không nhận `uid` từ trình duyệt**. Thao tác ghi (thêm/sửa/tạm dừng/xóa) **không cần mã PIN** nhưng chỉ thực hiện được trên nick có `owner_uid` = đúng UID của phiên; trang không trả về UID của người khác khi thêm trùng link.
 - `checklive_settings` chứa `fb_cookie` + bot token dạng văn bản; các bảng đã bật RLS, chỉ `service_role`/user `postgres` đọc ghi. Không đưa service_role key vào trình duyệt hay repo.
 - Cookie Facebook là phiên đăng nhập — dùng tài khoản phụ, không chia sẻ file SQL đã điền giá trị thật.
+
+---
+
+## Cập nhật mới (tên miền checklive.online + 6 tính năng)
+
+- Địa chỉ web chính thức: `https://checklive.online/` (thay cho link Vercel cũ). Các nút **🌐 Mở trên web** / **🌐 Mở trang CheckLive** và link trong thông báo đẩy OneSignal đều dùng tên miền mới (các biến `site_url` cũ dạng Vercel / chonanhnhanh được tự động thay bằng `https://checklive.online`).
+- Import lại 3 workflow: `checklive-check-alerts.json`, `checklive-telegram-bot.json`, `checklive-web-api.json` (số node giữ nguyên 18 / 23 / 17) và chạy `migration-features.sql` trong Supabase trước khi bật lại.
+- Workflow quét: làm mới hồ sơ mỗi 30 phút khi bật theo dõi tên/ảnh/tích xanh; lưu `is_verified`; gửi cảnh báo **🔔 THÔNG TIN NICK THAY ĐỔI** (tên / ảnh đại diện / tích xanh) qua Telegram + OneSignal, tôn trọng `watch_name` / `watch_avatar` / `watch_verified`, `alert_mode`, tắt Telegram, giờ yên tĩnh.
+- Bot: thêm lệnh `/nhan` (nhãn riêng), `/baocao` (chỉ đếm lần chuyển LIVE ↔ DIE thật), `/gopy`, `/baoloi`; nút bật/tắt theo dõi `👤 Tên` / `🖼 Ảnh` / `☑️ Tích xanh` (`wname`, `wavatar`, `wverified`); menu có **📨 Góp ý**; `/start` nhắc khi gói/dùng thử sắp hết hạn.
+- Web API: thêm `label`, `watch_name`, `watch_avatar`, `watch_verified` cho op `action`; thêm `gift_code` cho `payment_start`; thêm các op `gift_check`, `report`, `feedback_submit`, `admin_feedback`, `admin_gift`.
+- Nhắc hạn: gói trả phí chỉ nhắc trước 1 ngày (`paid_1d`); dùng thử vẫn nhắc trước 3 giờ / 1 giờ (`trial_3h`, `trial_1h`).
