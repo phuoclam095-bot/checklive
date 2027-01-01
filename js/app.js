@@ -482,8 +482,9 @@
     var palette = paletteFor(t);
     var avatarUrl = safeAvatarUrl(t.avatar_url);
     var pfKey = (t.platform && PLATFORMS[t.platform]) ? t.platform : 'facebook';
-    var kindLabel = (BRAND_ICONS[pfKey] || BRAND_ICONS.facebook) + ' ' + PLATFORMS[pfKey].label + (pfKey === 'facebook' && KIND[t.kind] ? ' · ' + KIND[t.kind] : '');
-    var handleText = (t.kind === 'username' && t.handle && (t.platform && t.platform !== 'facebook' || t.display_name)) ? '@' + t.handle : '';
+    var kindLabel = (BRAND_ICONS[pfKey] || BRAND_ICONS.facebook) + ' ' + PLATFORMS[pfKey].label + ((pfKey === 'facebook' && (t.kind === 'profile' || t.kind === 'page')) ? ' · ' + KIND[t.kind] : '');
+    // Mọi nền tảng: link dạng username luôn hiển thị @username (Facebook giống TikTok/Instagram)
+    var handleText = (t.kind === 'username' && t.handle) ? '@' + t.handle : '';
     var classes = ['card', 'tone-' + v.tone];
     if (state.highlightUrl && state.highlightUrl === t.url) classes.push('is-highlight');
     if (state.flashUrl && state.flashUrl === t.url) classes.push('is-flash');
@@ -1820,16 +1821,26 @@
     var noteEl = $('#add-note');
     var raw = urlEl ? String(urlEl.value || '') : '';
     var note = noteEl ? String(noteEl.value || '').trim() : '';
-    var lines = raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; });
-    if (!lines.length) { setAddError('Hãy dán ít nhất một link Facebook, Instagram hoặc TikTok.'); if (urlEl) urlEl.focus(); return; }
-    if (lines.length > 20) { setAddError('Mỗi lần chỉ thêm tối đa 20 link. Hãy chia thành nhiều lần.'); if (urlEl) urlEl.focus(); return; }
-    for (var i = 0; i < lines.length; i++) {
-      if (/\s/.test(lines[i])) {
+    var rawLines = raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; });
+    if (!rawLines.length) { setAddError('Hãy dán ít nhất một link Facebook, Instagram hoặc TikTok.'); if (urlEl) urlEl.focus(); return; }
+    if (rawLines.length > 20) { setAddError('Mỗi lần chỉ thêm tối đa 20 link. Hãy chia thành nhiều lần.'); if (urlEl) urlEl.focus(); return; }
+    for (var i = 0; i < rawLines.length; i++) {
+      if (/\s/.test(rawLines[i])) {
         setAddError('Dòng ' + (i + 1) + ': Link không được chứa khoảng trắng.');
         if (urlEl) urlEl.focus();
         return;
       }
     }
+    // Bỏ các dòng trùng nhau trong cùng lần dán để tránh gửi trùng link làm phình dữ liệu
+    var seenLines = {};
+    var lines = [];
+    var duplicateLines = 0;
+    rawLines.forEach(function (ln) {
+      var key = ln.toLowerCase().replace(/\/+$/, '');
+      if (seenLines[key]) { duplicateLines += 1; return; }
+      seenLines[key] = 1;
+      lines.push(ln);
+    });
     if (note.length > 300) note = note.slice(0, 300);
     var addLabelEl = $('#add-label');
     var addLabel = addLabelEl ? String(addLabelEl.value || '').trim().slice(0, 120) : '';
@@ -1866,7 +1877,7 @@
         afterSuccess({
           tone: 'live', ico: '➕',
           title: okCount === 1 ? 'Đã thêm vào danh sách theo dõi' : ('Đã thêm ' + okCount + ' nick'),
-          text: okCount === 1 ? 'Nick sẽ được kiểm tra ngay và tự cập nhật ở lượt quét tới.' : 'Các nick sẽ được kiểm tra ngay và tự cập nhật ở lượt quét tới.'
+          text: (okCount === 1 ? 'Nick sẽ được kiểm tra ngay và tự cập nhật ở lượt quét tới.' : 'Các nick sẽ được kiểm tra ngay và tự cập nhật ở lượt quét tới.') + (duplicateLines ? (' · Đã bỏ qua ' + duplicateLines + ' link trùng trong lần dán.') : '')
         });
       }
       if (!errors.length) {
