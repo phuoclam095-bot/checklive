@@ -123,6 +123,10 @@
               "name": "photo",
               "parameterType": "formBinaryData",
               "inputDataFieldName": "data"
+            },
+            {
+              "name": "disable_notification",
+              "value": "true"
             }
           ]
         },
