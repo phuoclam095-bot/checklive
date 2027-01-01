@@ -2735,9 +2735,11 @@
     html += '<div class="admin-section admin-broadcast"><h4>📣 Gửi thông báo Telegram cho nhiều UID</h4>' +
       '<label class="field"><span>UID Telegram (dán nhiều UID cách nhau dấu phẩy, khoảng trắng hoặc xuống dòng — tối đa 500 UID)</span>' +
       '<textarea id="admin-broadcast-uids" rows="2" maxlength="12000" spellcheck="false" placeholder="Ví dụ: 5605127948, 5947873490"></textarea></label>' +
-      '<label class="field"><span>Nội dung thông báo</span>' +
-      '<textarea id="admin-broadcast-msg" rows="3" maxlength="3500" placeholder="Nhập nội dung cần gửi tới Telegram của khách…"></textarea></label>' +
-      '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên. UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
+      '<label class="field"><span>Nội dung thông báo (hỗ trợ Markdown: **đậm**, `mã`, [chữ](link), ~~gạch~~)</span>' +
+      '<textarea id="admin-broadcast-msg" rows="4" maxlength="3500" placeholder="Nhập nội dung cần gửi tới Telegram của khách…"></textarea></label>' +
+      '<label class="field"><span>Ảnh kèm theo (không bắt buộc — dán link ảnh công khai)</span>' +
+      '<input id="admin-broadcast-photo" type="url" maxlength="500" placeholder="Ví dụ: https://checklive.online/og-pr.png" autocomplete="off" spellcheck="false"></label>' +
+      '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên. Nội dung được định dạng Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~); nếu có ảnh, bot gửi ảnh kèm chú thích (nội dung dài hơn 1024 ký tự sẽ gửi ảnh rồi gửi tiếp nội dung đầy đủ). UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
       '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="broadcast">📨 Gửi thông báo Telegram</button></div>' +
       '<p class="form-hint" id="admin-broadcast-result" hidden></p></div>';
     var daily = Array.isArray(d && d.daily) ? d.daily : [];
@@ -2949,6 +2951,7 @@
     if (e === 'no_bot') return 'Chưa cấu hình bot Telegram.';
     if (e === 'too_many') return 'Quá 500 UID trong một lần gửi — hãy chia thành nhiều lần.';
     if (e === 'url') return 'Link không hợp lệ.';
+    if (e === 'photo_url') return (res && res.message) ? String(res.message) : 'Link ảnh phải là địa chỉ http:// hoặc https:// công khai.';
     if (e === 'action') return 'Thao tác chưa được hỗ trợ.';
     return (res && res.message) ? String(res.message) : 'Không thực hiện được. Kiểm tra kết nối và thử lại.';
   }
@@ -3010,13 +3013,16 @@
     });
     var uids = parts.join('\n');
     var message = msgEl ? String(msgEl.value || '').trim() : '';
+    var photoEl = $('#admin-broadcast-photo');
+    var photoUrl = photoEl ? String(photoEl.value || '').trim() : '';
     var result = $('#admin-broadcast-result');
     if (!uids.trim()) { toast('warn', '📣', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.'); return; }
     if (!message) { toast('warn', '📣', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo cần gửi.'); if (msgEl) msgEl.focus(); return; }
-    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?')) return;
+    if (photoUrl && !/^https?:\/\/[^\s]+$/i.test(photoUrl)) { toast('warn', '🖼', 'Link ảnh chưa hợp lệ', 'Dán link ảnh công khai bắt đầu bằng http:// hoặc https:// (hoặc để trống).'); if (photoEl) photoEl.focus(); return; }
+    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photoUrl ? ('\nKèm ảnh: ' + photoUrl) : ''))) return;
     var btn = document.querySelector('[data-admin-action="broadcast"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
-    webCall({ op: 'admin_broadcast', broadcast_uids: uids, message: message }).then(function (res) {
+    webCall({ op: 'admin_broadcast', broadcast_uids: uids, message: message, photo_url: photoUrl }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
       if (res && res.error === 'auth') { authExpired(); return; }
       if (!res || res.ok !== true) {
@@ -3027,9 +3033,9 @@
       }
       var sent = Number(res.sent || 0);
       var invalid = Array.isArray(res.invalid) ? res.invalid : [];
-      var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '');
+      var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (res.photo ? ' (kèm ảnh)' : '') + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '');
       if (result) { result.hidden = false; result.textContent = txt; }
-      toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
+      toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (res.photo ? ' kèm ảnh' : '') + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
     });
   }
   function bindAdminEvents() {
