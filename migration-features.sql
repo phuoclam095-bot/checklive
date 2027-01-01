@@ -191,7 +191,22 @@ begin
     end if;
     v_platform := coalesce(nullif(v_norm ->> 'platform', ''), 'facebook');
     v_nurl := v_norm ->> 'url';
-    if exists (select 1 from public.checklive_targets where url = v_nurl) then
+    -- Tránh trùng link/nick: cùng URL, cùng nền tảng + username, hoặc cùng UID Facebook (kể cả khác dạng link)
+    if exists (
+      select 1 from public.checklive_targets t
+      where t.url = v_nurl
+         or (
+           coalesce(nullif(lower(btrim(t.platform)), ''), 'facebook') = lower(v_platform)
+           and btrim(coalesce(v_norm ->> 'handle', '')) <> ''
+           and lower(btrim(coalesce(t.handle, ''))) = lower(btrim(v_norm ->> 'handle'))
+         )
+         or (
+           lower(v_platform) = 'facebook'
+           and coalesce(v_norm ->> 'kind', '') in ('profile', 'page')
+           and btrim(coalesce(v_norm ->> 'handle', '')) <> ''
+           and coalesce(t.fb_uid, '') = btrim(v_norm ->> 'handle')
+         )
+    ) then
       -- Không tiết lộ nick đang thuộc UID nào; chỉ báo đã có trong hệ thống.
       return jsonb_build_object(
         'ok', false, 'error', 'exists',

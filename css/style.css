@@ -1368,8 +1368,8 @@ h1 {
 @media (max-width: 520px) { .admin-grid { grid-template-columns: 1fr 1fr; } }
 
 /* ------------------------------------------------------------------ bổ sung: nhãn, tích xanh, theo dõi thông tin, mã quà tặng, báo cáo, góp ý */
-.card-label { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.35; color: #fde68a; background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.38); max-width: 100%; min-width: 0; vertical-align: middle; }
-.card-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.card-label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.45; color: #231600; background: linear-gradient(135deg, #fde047, #f59e0b); border: 1px solid #f59e0b; box-shadow: 0 2px 8px -2px rgba(245, 158, 11, .55); max-width: 100%; overflow: hidden; vertical-align: middle; white-space: nowrap; }
+.card-label-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .verified-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 50%; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #1d9bf0, #0ea5e9); box-shadow: 0 0 0 2px rgba(29,155,240,.2); flex: 0 0 auto; vertical-align: middle; }
 .chip-report { color: #fbbf24; }
 .access-banner.is-warning { border-color: rgba(245,158,11,.55) !important; background: rgba(245,158,11,.12) !important; }
