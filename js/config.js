@@ -18,6 +18,9 @@ window.CHECKLIVE_CONFIG = {
   // Địa chỉ webhook n8n (Production URL của node Webhook CheckLive)
   WEBHOOK_URL: "https://wsm.congtubaclieu.com.vn/webhook/checklive-web",
 
+  // Webhook tải ảnh lên Telegram (workflow CheckLive — Tải ảnh lên Telegram (Quản trị))
+  UPLOAD_URL: "https://wsm.congtubaclieu.com.vn/webhook/checklive-upload-photo",
+
   // OneSignal Web Push — App ID công khai (nhớ thêm tên miền checklive.online vào phần cài đặt web của OneSignal)
   ONESIGNAL_APP_ID: "fce30e02-b2b9-46ec-b764-57344c3a7b4c",
 

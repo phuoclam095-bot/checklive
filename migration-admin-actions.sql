@@ -659,8 +659,8 @@ begin
   if v_msg = '' then
     return jsonb_build_object('ok', false, 'error', 'message');
   end if;
-  if v_photo <> '' and v_photo !~* '^https?://[^\s]+$' then
-    return jsonb_build_object('ok', false, 'error', 'photo_url', 'message', 'Link ảnh phải là địa chỉ http:// hoặc https:// công khai.');
+  if v_photo <> '' and v_photo !~* '^https?://[^\s]+$' and v_photo !~ '^[A-Za-z0-9_\-+/=]{10,300}$' then
+    return jsonb_build_object('ok', false, 'error', 'photo_url', 'message', 'Ảnh phải là link http(s) công khai hoặc ảnh đã tải lên Telegram.');
   end if;
   select btrim(coalesce((select value from public.checklive_settings where key = 'telegram_bot_token'), '')) into v_token;
   if v_token = '' then

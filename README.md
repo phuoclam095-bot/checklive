@@ -305,11 +305,11 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
 - Web: cửa sổ 💬 Hỗ trợ có thêm **📨 Gửi góp ý** và **⚠️ Báo lỗi trạng thái nick** (chọn nick từ danh sách); mỗi thẻ nick có nút **⚠️ Báo lỗi** điền sẵn nick. Admin xem và đánh dấu đã xem / đã xử lý / xóa trong cửa sổ Quản trị (`op=feedback_submit`, `op=admin_feedback`).
 
 ### 8) Workflow n8n cần import lại
-`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=41`, `css/style.css?v=24`.
+`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=42`, `css/style.css?v=25`.
 
 ### Cập nhật: nút lấy tin nhắn quảng cáo mã quà tặng + banner web
 - Trong **📊 Quản trị → 🎁 Mã quà tặng giảm giá**, mỗi mã có thêm:
   - **📋 Lấy tin nhắn**: sao chép tin nhắn quảng cáo mã (kèm mức giảm, hạn dùng, link web) để dán gửi Telegram/Zalo.
   - **📣 Gửi Telegram**: điền sẵn tin nhắn vào mục **Gửi thông báo Telegram cho nhiều UID** bên dưới để chọn UID và gửi.
   - **📢 Bật banner web / 🛑 Tắt banner web**: bật banner quảng cáo mã ở đầu trang web và trong cửa sổ thanh toán (chỉ một mã hiện banner tại một thời điểm); khách bấm **🎁 Dùng mã ngay** để tự điền mã và tạo QR đã giảm.
-- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=24`, `js/app.js?v=41`).
+- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=25`, `js/app.js?v=42`).

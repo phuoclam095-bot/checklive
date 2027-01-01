@@ -15,6 +15,7 @@
 
   var DEFAULTS = {
     WEBHOOK_URL: '',
+    UPLOAD_URL: '',
     ONESIGNAL_APP_ID: '',
     TELEGRAM_BOT_USERNAME: 'Dvfb_live_bot',
     SITE_NAME: 'CheckLive',
@@ -105,6 +106,10 @@
     adminFeedback: null,
     adminFeedbackCounts: null,
     promoBanners: [],
+    broadcastPhotoFileId: '',
+    broadcastPhotoPreview: '',
+    broadcastPhotoName: '',
+    broadcastPhotoUploading: false,
   };
 
   var pollingTimer = null;
@@ -140,6 +145,13 @@
   }
   function isConfigured() {
     return !!webhookUrl();
+  }
+  function uploadWebhookUrl() {
+    var u = String(cfg.UPLOAD_URL || '').trim();
+    if (/^https?:\/\/[^\s]+$/i.test(u) && u.indexOf('YOUR-') === -1 && u.indexOf('YOUR_') === -1) return u;
+    var w = webhookUrl();
+    if (!w) return '';
+    return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-upload-photo');
   }
   // Gửi yêu cầu dạng form (không gây preflight CORS) tới webhook n8n.
   // Trả về {ok:true,...} hoặc {ok:false, error:'network'} — không bao giờ ném lỗi ra ngoài.
@@ -2737,9 +2749,12 @@
       '<textarea id="admin-broadcast-uids" rows="2" maxlength="12000" spellcheck="false" placeholder="Ví dụ: 5605127948, 5947873490"></textarea></label>' +
       '<label class="field"><span>Nội dung thông báo (hỗ trợ Markdown: **đậm**, `mã`, [chữ](link), ~~gạch~~)</span>' +
       '<textarea id="admin-broadcast-msg" rows="4" maxlength="3500" placeholder="Nhập nội dung cần gửi tới Telegram của khách…"></textarea></label>' +
-      '<label class="field"><span>Ảnh kèm theo (không bắt buộc — dán link ảnh công khai)</span>' +
+      '<label class="field"><span>Chọn ảnh từ máy / điện thoại (không bắt buộc — tối đa 5MB, tải trực tiếp lên Telegram)</span>' +
+      '<input id="admin-broadcast-photo-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>' +
+      '<div id="admin-broadcast-photo-preview" class="broadcast-photo-preview" hidden></div>' +
+      '<label class="field"><span>Hoặc dán link ảnh công khai (nếu không chọn ảnh từ máy)</span>' +
       '<input id="admin-broadcast-photo" type="url" maxlength="500" placeholder="Ví dụ: https://checklive.online/og-pr.png" autocomplete="off" spellcheck="false"></label>' +
-      '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên. Nội dung được định dạng Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~); nếu có ảnh, bot gửi ảnh kèm chú thích (nội dung dài hơn 1024 ký tự sẽ gửi ảnh rồi gửi tiếp nội dung đầy đủ). UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
+      '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên. Nội dung được định dạng Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~); nếu có ảnh (chọn từ máy sẽ được ưu tiên hơn link), bot gửi ảnh kèm chú thích (nội dung dài hơn 1024 ký tự sẽ gửi ảnh rồi gửi tiếp nội dung đầy đủ). UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
       '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="broadcast">📨 Gửi thông báo Telegram</button></div>' +
       '<p class="form-hint" id="admin-broadcast-result" hidden></p></div>';
     var daily = Array.isArray(d && d.daily) ? d.daily : [];
@@ -2770,6 +2785,7 @@
     html += '<div id="admin-gifts-section" class="admin-section"></div>';
     html += '<div id="admin-feedback-section" class="admin-section"></div>';
     body.innerHTML = html;
+    renderBroadcastPhotoPreview();
     var exp = $('#admin-export'); if (exp) exp.disabled = false;
   }
   function giftLabelText(g) {
@@ -2914,6 +2930,10 @@
     state.adminGifts = null;
     state.adminFeedback = null;
     state.adminFeedbackCounts = null;
+    state.broadcastPhotoFileId = '';
+    state.broadcastPhotoPreview = '';
+    state.broadcastPhotoName = '';
+    state.broadcastPhotoUploading = false;
     openModal('#ops-modal');
     loadAdminStats();
   }
@@ -3002,6 +3022,96 @@
       reloadAdminData();
     });
   }
+  function renderBroadcastPhotoPreview() {
+    var box = $('#admin-broadcast-photo-preview');
+    if (!box) return;
+    var has = !!state.broadcastPhotoPreview;
+    box.hidden = !has;
+    if (!has) { box.innerHTML = ''; return; }
+    var status = state.broadcastPhotoUploading
+      ? '⏳ Đang tải ảnh lên Telegram…'
+      : (state.broadcastPhotoFileId ? '✅ Đã tải ảnh lên — sẽ gửi kèm khi bấm Gửi thông báo' : 'Chưa tải lên được');
+    box.innerHTML = '<img class="broadcast-photo-thumb" src="' + esc(state.broadcastPhotoPreview) + '" alt="Ảnh đính kèm">' +
+      '<div class="broadcast-photo-meta"><strong>' + esc(state.broadcastPhotoName || 'Ảnh đã chọn') + '</strong><small>' + esc(status) + '</small>' +
+      '<button class="link-btn" type="button" data-admin-action="broadcast-photo-clear">✕ Bỏ ảnh</button></div>';
+  }
+  function clearBroadcastPhoto() {
+    state.broadcastPhotoFileId = '';
+    state.broadcastPhotoPreview = '';
+    state.broadcastPhotoName = '';
+    state.broadcastPhotoUploading = false;
+    var fi = $('#admin-broadcast-photo-file'); if (fi) fi.value = '';
+    renderBroadcastPhotoPreview();
+  }
+  function handleBroadcastPhotoFile(file) {
+    if (!file) { clearBroadcastPhoto(); return; }
+    if (!/^image\//i.test(String(file.type || ''))) {
+      toast('warn', '🖼', 'Tệp không phải ảnh', 'Chọn ảnh PNG, JPG, WEBP hoặc GIF.');
+      clearBroadcastPhoto();
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast('warn', '🖼', 'Ảnh quá lớn', 'Ảnh tối đa 5MB — hãy chọn ảnh nhỏ hơn.');
+      clearBroadcastPhoto();
+      return;
+    }
+    var uploadUrl = uploadWebhookUrl();
+    if (!uploadUrl) {
+      toast('warn', '🖼', 'Chưa cấu hình nơi tải ảnh', 'Kiểm tra địa chỉ tải ảnh trong cấu hình trang.');
+      clearBroadcastPhoto();
+      return;
+    }
+    state.broadcastPhotoUploading = true;
+    state.broadcastPhotoFileId = '';
+    state.broadcastPhotoName = String(file.name || 'Ảnh đã chọn');
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || '');
+      state.broadcastPhotoPreview = dataUrl;
+      renderBroadcastPhotoPreview();
+      var base64 = dataUrl.indexOf(',') !== -1 ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+      var body = new URLSearchParams();
+      body.set('token', state.token || '');
+      body.set('photo_base64', base64);
+      body.set('photo_mime', String(file.type || 'image/jpeg'));
+      fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        cache: 'no-store'
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        state.broadcastPhotoUploading = false;
+        if (res && res.ok === true && res.file_id) {
+          state.broadcastPhotoFileId = String(res.file_id);
+          renderBroadcastPhotoPreview();
+          toast('live', '🖼', 'Đã tải ảnh lên Telegram', 'Ảnh sẽ được gửi kèm khi bạn bấm Gửi thông báo.');
+        } else {
+          if (res && res.error === 'admin') toast('warn', '🔐', 'Phiên quản trị không hợp lệ', 'Tải lại trang và đăng nhập lại bằng Telegram.');
+          else if (res && res.error === 'no_bot') toast('warn', '🤖', 'Chưa cấu hình bot Telegram', 'Kiểm tra token bot trong phần cài đặt.');
+          else toast('warn', '⚠️', 'Chưa tải được ảnh lên', (res && res.message) ? String(res.message) : 'Kiểm tra kích thước ảnh hoặc thử lại.');
+          var fi = $('#admin-broadcast-photo-file'); if (fi) fi.value = '';
+          state.broadcastPhotoFileId = '';
+          state.broadcastPhotoPreview = '';
+          state.broadcastPhotoName = '';
+          renderBroadcastPhotoPreview();
+        }
+      }).catch(function () {
+        state.broadcastPhotoUploading = false;
+        state.broadcastPhotoFileId = '';
+        state.broadcastPhotoPreview = '';
+        state.broadcastPhotoName = '';
+        var fi = $('#admin-broadcast-photo-file'); if (fi) fi.value = '';
+        renderBroadcastPhotoPreview();
+        toast('warn', '📡', 'Không tải được ảnh lên', 'Kiểm tra kết nối mạng rồi thử lại.');
+      });
+    };
+    reader.onerror = function () {
+      state.broadcastPhotoUploading = false;
+      clearBroadcastPhoto();
+      toast('warn', '⚠️', 'Không đọc được ảnh', 'Hãy chọn ảnh khác.');
+    };
+    reader.readAsDataURL(file);
+  }
   function adminBroadcast() {
     if (!isLoggedIn()) { authExpired(); return; }
     var ta = $('#admin-broadcast-uids');
@@ -3015,14 +3125,20 @@
     var message = msgEl ? String(msgEl.value || '').trim() : '';
     var photoEl = $('#admin-broadcast-photo');
     var photoUrl = photoEl ? String(photoEl.value || '').trim() : '';
+    var photoFileId = String(state.broadcastPhotoFileId || '').trim();
+    var photoToSend = photoFileId || photoUrl;
     var result = $('#admin-broadcast-result');
     if (!uids.trim()) { toast('warn', '📣', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.'); return; }
     if (!message) { toast('warn', '📣', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo cần gửi.'); if (msgEl) msgEl.focus(); return; }
-    if (photoUrl && !/^https?:\/\/[^\s]+$/i.test(photoUrl)) { toast('warn', '🖼', 'Link ảnh chưa hợp lệ', 'Dán link ảnh công khai bắt đầu bằng http:// hoặc https:// (hoặc để trống).'); if (photoEl) photoEl.focus(); return; }
-    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photoUrl ? ('\nKèm ảnh: ' + photoUrl) : ''))) return;
+    if (state.broadcastPhotoUploading) { toast('warn', '🖼', 'Ảnh đang được tải lên', 'Đợi vài giây cho ảnh tải xong rồi bấm Gửi thông báo.'); return; }
+    if (photoToSend && !/^https?:\/\/[^\s]+$/i.test(photoToSend) && !/^[A-Za-z0-9_\-+/=]{10,300}$/.test(photoToSend)) {
+      toast('warn', '🖼', 'Ảnh chưa hợp lệ', 'Chọn ảnh từ máy hoặc dán link ảnh công khai bắt đầu bằng http:// / https://.');
+      return;
+    }
+    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photoToSend ? (photoFileId ? '\nKèm ảnh đã tải lên từ máy.' : ('\nKèm ảnh: ' + photoUrl)) : ''))) return;
     var btn = document.querySelector('[data-admin-action="broadcast"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
-    webCall({ op: 'admin_broadcast', broadcast_uids: uids, message: message, photo_url: photoUrl }).then(function (res) {
+    webCall({ op: 'admin_broadcast', broadcast_uids: uids, message: message, photo_url: photoToSend }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
       if (res && res.error === 'auth') { authExpired(); return; }
       if (!res || res.ok !== true) {
@@ -3033,6 +3149,7 @@
       }
       var sent = Number(res.sent || 0);
       var invalid = Array.isArray(res.invalid) ? res.invalid : [];
+      if (photoFileId) { clearBroadcastPhoto(); if (photoEl) photoEl.value = ''; }
       var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (res.photo ? ' (kèm ảnh)' : '') + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '');
       if (result) { result.hidden = false; result.textContent = txt; }
       toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (res.photo ? ' kèm ảnh' : '') + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
@@ -3041,6 +3158,13 @@
   function bindAdminEvents() {
     var body = $('#admin-body');
     if (!body) return;
+    body.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.id === 'admin-broadcast-photo-file') {
+        var f = (t.files && t.files.length) ? t.files[0] : null;
+        handleBroadcastPhotoFile(f);
+      }
+    });
     body.addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.id === 'admin-broadcast-all') {
@@ -3055,6 +3179,7 @@
       if (!b) return;
       var action = b.getAttribute('data-admin-action');
       if (action === 'broadcast') { adminBroadcast(); return; }
+      if (action === 'broadcast-photo-clear') { clearBroadcastPhoto(); return; }
       var uid = String(b.getAttribute('data-uid') || '').trim();
       if (action === 'extend') {
         var input = document.getElementById('admin-days-' + uid);
