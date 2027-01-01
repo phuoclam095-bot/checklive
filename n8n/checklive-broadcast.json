@@ -4,7 +4,7 @@
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "checklive-broadcast",
+        "path": "checklive-broadcast-v2",
         "responseMode": "responseNode",
         "options": {
           "allowedOrigins": "*",
@@ -30,7 +30,7 @@
           }
         }
       },
-      "id": "c3d4e5f6-0001-4c01-8c01-000000000001",
+      "id": "d4e5f6a7-0001-4d01-8d01-000000000001",
       "name": "Webhook Thông báo",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -38,8 +38,8 @@
         -700,
         0
       ],
-      "webhookId": "c3d4e5f6-0001-4c01-8c01-000000000001",
-      "notes": "Trang Quản trị gọi POST /webhook/checklive-broadcast kèm token phiên, danh sách UID, nội dung Markdown và ảnh (file_id/link)."
+      "webhookId": "d4e5f6a7-0001-4d01-8d01-000000000001",
+      "notes": "Trang Quản trị gọi POST /webhook/checklive-broadcast-v2 kèm token phiên, danh sách UID, nội dung Markdown và ảnh (file_id/link)."
     },
     {
       "parameters": {
@@ -50,7 +50,7 @@
           "queryBatching": "independently"
         }
       },
-      "id": "c3d4e5f6-0002-4c02-8c02-000000000002",
+      "id": "d4e5f6a7-0002-4d02-8d02-000000000002",
       "name": "Kiểm tra quyền admin",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -62,9 +62,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lập kế hoạch gửi thông báo Telegram: kiểm tra admin, tách UID, chuyển Markdown -> HTML,\n// chia chữ dài thành nhiều tin an toàn, xếp lịch gửi tuần tự từng UID (cách nhau ~1 giây để tránh giới hạn Telegram).\nconst pg = $input.first().json || {};\nconst wh = $('Webhook Thông báo').first().json || {};\nlet body = wh.body || {};\nif (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }\nif (!body || typeof body !== 'object') body = {};\nconst fail = (error, message) => [{ json: { ok: false, error: error, message: message } }];\nconst uid = String(pg.session_uid || '').trim();\nconst admin = String(pg.admin_uid || '').trim();\nif (!uid || !admin || uid !== admin || pg.admin_locked === true) {\n  return fail('admin', 'Chỉ quản trị viên mới được gửi thông báo.');\n}\nconst token = String(pg.bot_token || '').trim();\nif (!token) return fail('no_bot', 'Chưa cấu hình bot Telegram.');\n\nconst message = String(body.message || '').trim().slice(0, 12000);\nif (!message) return fail('message', 'Chưa nhập nội dung thông báo.');\n\nconst rawUids = String(body.broadcast_uids || body.uids || '').trim();\nconst uids = [];\nconst invalid = [];\nif (rawUids) {\n  for (const tok of rawUids.split(/[\\s,;|]+/)) {\n    const one = String(tok || '').trim();\n    if (!one) continue;\n    if (!/^-?[0-9]{3,30}$/.test(one)) {\n      if (invalid.indexOf(one) === -1) invalid.push(one);\n      continue;\n    }\n    if (uids.indexOf(one) === -1) {\n      if (uids.length >= 500) return fail('too_many', 'Quá 500 UID trong một lần gửi — hãy chia thành nhiều lần.');\n      uids.push(one);\n    }\n  }\n}\nif (!uids.length) return fail('uid', 'Chưa có UID nhận hợp lệ.');\n\n// Danh sách ảnh: mỗi dòng một link http(s) công khai hoặc file_id Telegram (tối đa 10 ảnh)\nconst photos = [];\nconst rawPhotos = String(body.photo_url || '').trim();\nif (rawPhotos) {\n  for (const p of rawPhotos.split(/[\\r\\n]+/)) {\n    const one = String(p || '').trim();\n    if (!one) continue;\n    if (!/^https?:\\/\\/[^\\s]+$/i.test(one) && !/^[A-Za-z0-9_\\-+/=:.~]{10,600}$/.test(one)) {\n      return fail('photo_url', 'Ảnh phải là link http(s) công khai hoặc ảnh đã tải lên Telegram.');\n    }\n    if (photos.length < 10) photos.push(one);\n  }\n}\n\nconst escHtml = (x) => String(x || '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst mdToHtml = (md) => {\n  const codes = [];\n  let s = String(md || '');\n  s = s.replace(/`([^`\\n]+)`/g, (m, c) => { codes.push(c); return '\\u0001' + (codes.length - 1) + '\\u0001'; });\n  s = escHtml(s);\n  s = s.replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g, '<a href=\"$2\">$1</a>');\n  s = s.replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<b>$1</b>');\n  s = s.replace(/__([^_\\n]+)__/g, '<b>$1</b>');\n  s = s.replace(/~~([^~\\n]+)~~/g, '<s>$1</s>');\n  s = s.replace(/\\u0001(\\d+)\\u0001/g, (m, i) => '<code>' + escHtml(codes[Number(i)] || '') + '</code>');\n  return s;\n};\nconst splitMarkdown = (text, htmlLimit) => {\n  const LIMIT = htmlLimit || 3000;\n  const src = String(text || '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');\n  if (mdToHtml(src).length <= LIMIT) return [src];\n  const out = [];\n  let cur = '';\n  const flush = () => { if (cur !== '') { out.push(cur); cur = ''; } };\n  const addLine = (line) => {\n    const cand = cur === '' ? line : (cur + '\\n' + line);\n    if (mdToHtml(cand).length <= LIMIT) { cur = cand; return; }\n    flush();\n    if (mdToHtml(line).length <= LIMIT) { cur = line; return; }\n    let rest = line;\n    while (rest.length) {\n      if (mdToHtml(rest).length <= LIMIT) { out.push(rest); rest = ''; break; }\n      let lo = 1, hi = rest.length, best = 1;\n      while (lo <= hi) {\n        const mid = (lo + hi) >> 1;\n        if (mdToHtml(rest.slice(0, mid)).length <= LIMIT) { best = mid; lo = mid + 1; } else { hi = mid - 1; }\n      }\n      let cut = best;\n      const seg = rest.slice(0, best);\n      const nl = seg.lastIndexOf('\\n');\n      const sp = seg.lastIndexOf(' ');\n      if (nl > Math.floor(best * 0.5)) cut = nl + 1;\n      else if (sp > Math.floor(best * 0.6)) cut = sp + 1;\n      if (cut < 1) cut = 1;\n      const cc = rest.charCodeAt(cut - 1);\n      if (cc >= 0xD800 && cc <= 0xDBFF) cut = Math.max(1, cut - 1);\n      out.push(rest.slice(0, cut));\n      rest = rest.slice(cut);\n    }\n  };\n  for (const line of src.split('\\n')) addLine(line);\n  flush();\n  return out.length ? out : [''];\n};\n\nconst mdChunks = splitMarkdown(message, 3000);\nconst htmlChunks = mdChunks.map(mdToHtml);\nconst useCaption = photos.length > 0 && htmlChunks.length === 1 && htmlChunks[0].length <= 1000;\n\nconst tasks = [];\nfor (const chat of uids) {\n  let first = true;\n  if (photos.length === 1) {\n    const b = { chat_id: chat, photo: photos[0] };\n    if (useCaption) { b.caption = htmlChunks[0]; b.parse_mode = 'HTML'; }\n    tasks.push({ ok: true, uid: chat, method: 'sendPhoto', body: b, delay_sec: 0.05, bot_token: token });\n    first = false;\n  } else if (photos.length >= 2) {\n    const media = photos.map((ph, idx) => {\n      if (idx === 0 && useCaption) return { type: 'photo', media: ph, caption: htmlChunks[0], parse_mode: 'HTML' };\n      return { type: 'photo', media: ph };\n    });\n    tasks.push({ ok: true, uid: chat, method: 'sendMediaGroup', body: { chat_id: chat, media: media }, delay_sec: 0.05, bot_token: token });\n    first = false;\n  }\n  if (!useCaption) {\n    for (const chunk of htmlChunks) {\n      tasks.push({\n        ok: true, uid: chat, method: 'sendMessage',\n        body: { chat_id: chat, text: chunk, parse_mode: 'HTML', disable_web_page_preview: true },\n        delay_sec: first ? 0.05 : 1.05,\n        bot_token: token\n      });\n      first = false;\n    }\n  }\n}\nif (!tasks.length) return fail('message', 'Chưa có nội dung để gửi.');\n\nconst store = $getWorkflowStaticData('global');\nstore.checklive_broadcast = {\n  meta: { uids: uids, invalid: invalid, photos: photos.length, chunks: htmlChunks.length },\n  by_uid: {},\n  failures: [],\n  first_error: ''\n};\nreturn tasks.map((t) => ({ json: t }));\n"
+        "jsCode": "// Lập kế hoạch gửi thông báo Telegram: kiểm tra admin, tách UID, chuyển Markdown -> HTML,\n// chia chữ dài thành nhiều tin an toàn và trả danh sách việc gửi tuần tự (ảnh/album trước, rồi các tin chữ).\nconst pg = $input.first().json || {};\nconst wh = $('Webhook Thông báo').first().json || {};\nlet body = wh.body || {};\nif (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }\nif (!body || typeof body !== 'object') body = {};\nconst fail = (error, message) => [{ json: { ok: false, error: error, message: message } }];\nconst uid = String(pg.session_uid || '').trim();\nconst admin = String(pg.admin_uid || '').trim();\nif (!uid || !admin || uid !== admin || pg.admin_locked === true) {\n  return fail('admin', 'Chỉ quản trị viên mới được gửi thông báo.');\n}\nconst token = String(pg.bot_token || '').trim();\nif (!token) return fail('no_bot', 'Chưa cấu hình bot Telegram.');\n\nconst message = String(body.message || '').trim().slice(0, 12000);\nif (!message) return fail('message', 'Chưa nhập nội dung thông báo.');\n\nconst rawUids = String(body.broadcast_uids || body.uids || '').trim();\nconst uids = [];\nconst invalid = [];\nif (rawUids) {\n  for (const tok of rawUids.split(/[\\s,;|]+/)) {\n    const one = String(tok || '').trim();\n    if (!one) continue;\n    if (!/^-?[0-9]{3,30}$/.test(one)) {\n      if (invalid.indexOf(one) === -1) invalid.push(one);\n      continue;\n    }\n    if (uids.indexOf(one) === -1) {\n      if (uids.length >= 500) return fail('too_many', 'Quá 500 UID trong một lần gửi — hãy chia thành nhiều lần.');\n      uids.push(one);\n    }\n  }\n}\nif (!uids.length) return fail('uid', 'Chưa có UID nhận hợp lệ.');\n\n// Danh sách ảnh: mỗi dòng một link http(s) công khai hoặc file_id Telegram (tối đa 10 ảnh)\nconst photos = [];\nconst rawPhotos = String(body.photo_url || '').trim();\nif (rawPhotos) {\n  for (const p of rawPhotos.split(/[\\r\\n]+/)) {\n    const one = String(p || '').trim();\n    if (!one) continue;\n    if (!/^https?:\\/\\/[^\\s]+$/i.test(one) && !/^[A-Za-z0-9_\\-+/=:.~]{10,600}$/.test(one)) {\n      return fail('photo_url', 'Ảnh phải là link http(s) công khai hoặc ảnh đã tải lên Telegram.');\n    }\n    if (photos.length < 10) photos.push(one);\n  }\n}\n\nconst escHtml = (x) => String(x || '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst mdToHtml = (md) => {\n  const codes = [];\n  let s = String(md || '');\n  s = s.replace(/`([^`\\n]+)`/g, (m, c) => { codes.push(c); return '\\u0001' + (codes.length - 1) + '\\u0001'; });\n  s = escHtml(s);\n  s = s.replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g, '<a href=\"$2\">$1</a>');\n  s = s.replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<b>$1</b>');\n  s = s.replace(/__([^_\\n]+)__/g, '<b>$1</b>');\n  s = s.replace(/~~([^~\\n]+)~~/g, '<s>$1</s>');\n  s = s.replace(/\\u0001(\\d+)\\u0001/g, (m, i) => '<code>' + escHtml(codes[Number(i)] || '') + '</code>');\n  return s;\n};\nconst splitMarkdown = (text, htmlLimit) => {\n  const LIMIT = htmlLimit || 3000;\n  const src = String(text || '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');\n  if (mdToHtml(src).length <= LIMIT) return [src];\n  const out = [];\n  let cur = '';\n  const flush = () => { if (cur !== '') { out.push(cur); cur = ''; } };\n  const addLine = (line) => {\n    const cand = cur === '' ? line : (cur + '\\n' + line);\n    if (mdToHtml(cand).length <= LIMIT) { cur = cand; return; }\n    flush();\n    if (mdToHtml(line).length <= LIMIT) { cur = line; return; }\n    let rest = line;\n    while (rest.length) {\n      if (mdToHtml(rest).length <= LIMIT) { out.push(rest); rest = ''; break; }\n      let lo = 1, hi = rest.length, best = 1;\n      while (lo <= hi) {\n        const mid = (lo + hi) >> 1;\n        if (mdToHtml(rest.slice(0, mid)).length <= LIMIT) { best = mid; lo = mid + 1; } else { hi = mid - 1; }\n      }\n      let cut = best;\n      const seg = rest.slice(0, best);\n      const nl = seg.lastIndexOf('\\n');\n      const sp = seg.lastIndexOf(' ');\n      if (nl > Math.floor(best * 0.5)) cut = nl + 1;\n      else if (sp > Math.floor(best * 0.6)) cut = sp + 1;\n      if (cut < 1) cut = 1;\n      const cc = rest.charCodeAt(cut - 1);\n      if (cc >= 0xD800 && cc <= 0xDBFF) cut = Math.max(1, cut - 1);\n      out.push(rest.slice(0, cut));\n      rest = rest.slice(cut);\n    }\n  };\n  for (const line of src.split('\\n')) addLine(line);\n  flush();\n  return out.length ? out : [''];\n};\n\nconst mdChunks = splitMarkdown(message, 3000);\nconst htmlChunks = mdChunks.map(mdToHtml);\nconst useCaption = photos.length > 0 && htmlChunks.length === 1 && htmlChunks[0].length <= 1000;\n\nconst tasks = [];\nfor (const chat of uids) {\n  if (photos.length === 1) {\n    const b = { chat_id: chat, photo: photos[0] };\n    if (useCaption) { b.caption = htmlChunks[0]; b.parse_mode = 'HTML'; }\n    tasks.push({ ok: true, uid: chat, method: 'sendPhoto', body: b, bot_token: token });\n  } else if (photos.length >= 2) {\n    const media = photos.map((ph, idx) => {\n      if (idx === 0 && useCaption) return { type: 'photo', media: ph, caption: htmlChunks[0], parse_mode: 'HTML' };\n      return { type: 'photo', media: ph };\n    });\n    tasks.push({ ok: true, uid: chat, method: 'sendMediaGroup', body: { chat_id: chat, media: media }, bot_token: token });\n  }\n  if (!useCaption) {\n    for (const chunk of htmlChunks) {\n      tasks.push({\n        ok: true, uid: chat, method: 'sendMessage',\n        body: { chat_id: chat, text: chunk, parse_mode: 'HTML', disable_web_page_preview: true },\n        bot_token: token\n      });\n    }\n  }\n}\nif (!tasks.length) return fail('message', 'Chưa có nội dung để gửi.');\n\nconst store = $getWorkflowStaticData('global');\nstore.checklive_broadcast_meta = { uids: uids, invalid: invalid, photos: photos.length, chunks: htmlChunks.length };\nreturn tasks.map((t) => ({ json: t }));\n"
       },
-      "id": "c3d4e5f6-0003-4c03-8c03-000000000003",
+      "id": "d4e5f6a7-0003-4d03-8d03-000000000003",
       "name": "Lập kế hoạch gửi",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -84,7 +84,7 @@
           },
           "conditions": [
             {
-              "id": "c3d4e5f6-0004-4c04-8c04-000000000004",
+              "id": "d4e5f6a7-0004-4d04-8d04-000000000004",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -98,7 +98,7 @@
         },
         "options": {}
       },
-      "id": "c3d4e5f6-0004-4c04-8c04-000000000004",
+      "id": "d4e5f6a7-0004-4d04-8d04-000000000004",
       "name": "Hợp lệ?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -106,36 +106,6 @@
         20,
         0
       ]
-    },
-    {
-      "parameters": {
-        "batchSize": 1,
-        "options": {}
-      },
-      "id": "c3d4e5f6-0005-4c05-8c05-000000000005",
-      "name": "Lặp từng việc",
-      "type": "n8n-nodes-base.splitInBatches",
-      "typeVersion": 3,
-      "position": [
-        260,
-        -100
-      ]
-    },
-    {
-      "parameters": {
-        "amount": "={{ $json.delay_sec }}",
-        "unit": "seconds"
-      },
-      "id": "c3d4e5f6-0006-4c06-8c06-000000000006",
-      "name": "Chờ gửi tiếp",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        480,
-        80
-      ],
-      "webhookId": "c3d4e5f6-0006-4c06-8c06-000000000006",
-      "notes": "Chờ ~1 giây giữa các tin cùng một UID để tránh Telegram giới hạn tần suất (429) và giữ đúng thứ tự ảnh → chữ."
     },
     {
       "parameters": {
@@ -151,44 +121,36 @@
               "neverError": true
             }
           },
-          "timeout": 20000
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1100
+            }
+          }
         }
       },
-      "id": "c3d4e5f6-0007-4c07-8c07-000000000007",
+      "id": "d4e5f6a7-0005-4d05-8d05-000000000005",
       "name": "Gửi Telegram",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        700,
-        80
+        260,
+        -100
       ],
       "onError": "continueRegularOutput",
-      "notes": "Gửi sendPhoto / sendMediaGroup (album) / sendMessage với parse_mode HTML; không dừng cả lượt nếu 1 tin lỗi."
+      "notes": "Gửi lần lượt từng tin cách nhau 1,1 giây (sendPhoto / sendMediaGroup album / sendMessage HTML) để tránh Telegram giới hạn tần suất; không dừng cả lượt nếu 1 tin lỗi."
     },
     {
       "parameters": {
-        "jsCode": "// Ghi kết quả từng lần gọi Telegram vào bộ nhớ tạm của workflow (gom theo UID).\nconst store = $getWorkflowStaticData('global');\nconst st = store.checklive_broadcast || (store.checklive_broadcast = { meta: {}, by_uid: {}, failures: [], first_error: '' });\nif (!st.by_uid) st.by_uid = {};\nif (!Array.isArray(st.failures)) st.failures = [];\nconst task = $('Chờ gửi tiếp').first().json || {};\nconst res = $input.first().json || {};\nconst chat = String(task.uid || '');\nconst ok = res && res.ok === true;\nif (chat) {\n  if (!st.by_uid[chat]) st.by_uid[chat] = { ok: true, error: '' };\n  if (!ok) {\n    let desc = '';\n    if (res && typeof res.description === 'string') desc = res.description;\n    else if (res && res.error && typeof res.error === 'string') desc = res.error;\n    else if (res && res.error && res.error.message) desc = String(res.error.message);\n    else if (res && res.message) desc = String(res.message);\n    if (!desc) desc = 'Telegram không nhận tin (kiểm tra kết nối tới Telegram).';\n    if (res && res.error_code && desc.indexOf(String(res.error_code)) === -1) desc = desc + ' (' + res.error_code + ')';\n    st.by_uid[chat].ok = false;\n    if (!st.by_uid[chat].error) st.by_uid[chat].error = desc;\n    if (st.failures.length < 20) st.failures.push({ uid: chat, method: String(task.method || ''), error: desc });\n    if (!st.first_error) st.first_error = desc;\n  }\n}\nreturn [{ json: { ok: ok } }];\n",
-        "mode": "runOnceForEachItem"
+        "jsCode": "// Tổng hợp kết quả từng lần gọi Telegram (các item trả về cùng thứ tự với danh sách việc đã lập).\nconst store = $getWorkflowStaticData('global');\nconst meta = store.checklive_broadcast_meta || {};\nconst tasks = $('Lập kế hoạch gửi').all().map((it) => (it && it.json) || {});\nconst responses = $input.all().map((it) => (it && it.json) || {});\nconst uids = Array.isArray(meta.uids) ? meta.uids : [];\nconst invalid = Array.isArray(meta.invalid) ? meta.invalid : [];\nconst byUid = {};\nconst failures = [];\nlet firstError = '';\nfor (let i = 0; i < tasks.length; i++) {\n  const task = tasks[i] || {};\n  const res = responses[i] || {};\n  const chat = String(task.uid || '');\n  if (!chat) continue;\n  const ok = res && res.ok === true;\n  if (!byUid[chat]) byUid[chat] = { ok: true, error: '' };\n  if (!ok) {\n    let desc = '';\n    if (res && typeof res.description === 'string') desc = res.description;\n    else if (res && res.error && typeof res.error === 'string') desc = res.error;\n    else if (res && res.error && res.error.message) desc = String(res.error.message);\n    else if (res && res.message) desc = String(res.message);\n    if (!desc) desc = 'Telegram không nhận tin (kiểm tra kết nối tới Telegram).';\n    if (res && res.error_code && desc.indexOf(String(res.error_code)) === -1) desc = desc + ' (' + res.error_code + ')';\n    byUid[chat].ok = false;\n    if (!byUid[chat].error) byUid[chat].error = desc;\n    if (failures.length < 20) failures.push({ uid: chat, method: String(task.method || ''), error: desc });\n    if (!firstError) firstError = desc;\n  }\n}\nconst failed = [];\nlet sent = 0;\nfor (const u of uids) {\n  const r = byUid[u];\n  if (r && r.ok) sent += 1;\n  else if (r) failed.push({ uid: String(u), error: String(r.error || 'Telegram không nhận tin.') });\n  else failed.push({ uid: String(u), error: 'Chưa gửi được.' });\n}\nconst base = {\n  sent: sent,\n  total: uids.length,\n  uids: uids,\n  invalid: invalid,\n  photos: Number(meta.photos || 0),\n  photo: Number(meta.photos || 0) > 0,\n  chunks: Number(meta.chunks || 1),\n  failed: failed.slice(0, 20),\n  failed_count: failed.length\n};\ntry { delete store.checklive_broadcast_meta; } catch (e) { store.checklive_broadcast_meta = null; }\nif (sent === 0 && failed.length > 0) {\n  base.ok = false;\n  base.error = 'telegram';\n  base.message = 'Telegram chưa nhận tin: ' + (firstError || failed[0].error || 'Không rõ lỗi');\n} else {\n  base.ok = true;\n}\nreturn [{ json: base }];\n"
       },
-      "id": "c3d4e5f6-0008-4c08-8c08-000000000008",
-      "name": "Ghi kết quả",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        920,
-        80
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "// Tổng hợp kết quả gửi cho giao diện Quản trị.\nconst store = $getWorkflowStaticData('global');\nconst st = store.checklive_broadcast || {};\nconst meta = st.meta || {};\nconst byUid = st.by_uid || {};\nconst uids = Array.isArray(meta.uids) ? meta.uids : [];\nconst invalid = Array.isArray(meta.invalid) ? meta.invalid : [];\nconst failed = [];\nlet sent = 0;\nfor (const u of uids) {\n  const r = byUid[u];\n  if (r && r.ok) sent += 1;\n  else if (r) failed.push({ uid: String(u), error: String(r.error || 'Telegram không nhận tin.') });\n  else failed.push({ uid: String(u), error: 'Chưa gửi được.' });\n}\nconst base = {\n  sent: sent,\n  total: uids.length,\n  uids: uids,\n  invalid: invalid,\n  photos: Number(meta.photos || 0),\n  photo: Number(meta.photos || 0) > 0,\n  chunks: Number(meta.chunks || 1),\n  failed: failed.slice(0, 20),\n  failed_count: failed.length\n};\nconst firstErr = String(st.first_error || (failed[0] && failed[0].error) || '');\ntry { delete store.checklive_broadcast; } catch (e) { store.checklive_broadcast = null; }\nif (sent === 0 && failed.length > 0) {\n  base.ok = false;\n  base.error = 'telegram';\n  base.message = 'Telegram chưa nhận tin: ' + (firstErr || 'Không rõ lỗi');\n} else {\n  base.ok = true;\n}\nreturn [{ json: base }];\n"
-      },
-      "id": "c3d4e5f6-0009-4c09-8c09-000000000009",
+      "id": "d4e5f6a7-0006-4d06-8d06-000000000006",
       "name": "Tổng hợp kết quả",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        480,
+        500,
         -100
       ]
     },
@@ -219,12 +181,12 @@
           }
         }
       },
-      "id": "c3d4e5f6-0010-4c10-8c10-000000000010",
+      "id": "d4e5f6a7-0007-4d07-8d07-000000000007",
       "name": "Trả về web",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.2,
       "position": [
-        720,
+        740,
         -100
       ]
     },
@@ -255,13 +217,13 @@
           }
         }
       },
-      "id": "c3d4e5f6-0011-4c11-8c11-000000000011",
+      "id": "d4e5f6a7-0008-4d08-8d08-000000000008",
       "name": "Trả lỗi",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.2,
       "position": [
         260,
-        160
+        140
       ]
     }
   ],
@@ -303,7 +265,7 @@
       "main": [
         [
           {
-            "node": "Lặp từng việc",
+            "node": "Gửi Telegram",
             "type": "main",
             "index": 0
           }
@@ -317,51 +279,11 @@
         ]
       ]
     },
-    "Lặp từng việc": {
-      "main": [
-        [
-          {
-            "node": "Tổng hợp kết quả",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Chờ gửi tiếp",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Chờ gửi tiếp": {
-      "main": [
-        [
-          {
-            "node": "Gửi Telegram",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Gửi Telegram": {
       "main": [
         [
           {
-            "node": "Ghi kết quả",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ghi kết quả": {
-      "main": [
-        [
-          {
-            "node": "Lặp từng việc",
+            "node": "Tổng hợp kết quả",
             "type": "main",
             "index": 0
           }
@@ -385,7 +307,7 @@
   },
   "active": false,
   "pinData": {},
-  "versionId": "c3d4e5f6-0000-4000-8000-000000000000",
+  "versionId": "d4e5f6a7-0000-4000-8000-000000000000",
   "meta": {
     "templateCredsSetupCompleted": false
   },

@@ -209,10 +209,10 @@
     }).then(function (res) {
       if (!res) return { ok: false, error: 'network' };
       if (res.status === 404 || res.status === 405) return { ok: false, error: 'no_workflow' };
-      if (!res.ok) return { ok: false, error: 'network' };
+      if (!res.ok) return { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả lỗi HTTP ' + res.status + ' — kiểm tra workflow gửi thông báo đã Active và chọn credential Postgres.' };
       return res.json().then(function (d) {
-        return (d && typeof d === 'object') ? d : { ok: false, error: 'network' };
-      }).catch(function () { return { ok: false, error: 'network' }; });
+        return (d && typeof d === 'object') ? d : { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' };
+      }).catch(function () { return { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' }; });
     }).catch(function () { return { ok: false, error: 'network' }; });
   }
   function oneSignalConfigured() {
@@ -3004,6 +3004,7 @@
     if (e === 'photo_url') return (res && res.message) ? String(res.message) : 'Link ảnh phải là địa chỉ http:// hoặc https:// công khai.';
     if (e === 'telegram') return (res && res.message) ? String(res.message) : 'Telegram chưa nhận được tin — kiểm tra bot token và thử lại.';
     if (e === 'network') return 'Không kết nối được tới máy chủ gửi thông báo. Kiểm tra mạng rồi thử lại.';
+    if (e === 'server') return (res && res.message) ? String(res.message) : 'Máy chủ gửi thông báo đang gặp lỗi — kiểm tra workflow gửi thông báo trong n8n.';
     if (e === 'action') return 'Thao tác chưa được hỗ trợ.';
     return (res && res.message) ? String(res.message) : 'Không thực hiện được. Kiểm tra kết nối và thử lại.';
   }
