@@ -18,6 +18,7 @@ alter table public.checklive_targets add column if not exists watch_avatar boole
 alter table public.checklive_targets add column if not exists watch_verified boolean not null default true;
 alter table public.checklive_targets add column if not exists is_verified boolean not null default false;
 alter table public.checklive_targets add column if not exists verified_checked_at double precision;
+update public.checklive_targets set verified_checked_at = null where coalesce(platform, 'facebook') = 'facebook';
 
 -- B) Cột mã quà tặng cho bảng checklive_payments -----------------------------
 alter table public.checklive_payments add column if not exists gift_code text;
