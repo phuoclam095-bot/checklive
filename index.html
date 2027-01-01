@@ -21,13 +21,13 @@
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=20">
 
   <!-- OneSignal Web SDK v16 -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <!-- Cấu hình + ứng dụng -->
-  <script src="js/config.js?v=10" defer></script>
-  <script src="js/app.js?v=31" defer></script>
+  <script src="js/config.js?v=11" defer></script>
+  <script src="js/app.js?v=32" defer></script>
 </head>
 <body>
   <div class="orb orb-a" aria-hidden="true"></div>
@@ -99,6 +99,14 @@
           <input id="pay-ref-code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ví dụ: CL1A2B3C4D">
         </label>
         <p class="form-hint pay-ref-hint">Nhập mã người giới thiệu — người đó được cộng <strong>10%</strong> số tiền bạn nạp vào ví (gói 80.000đ → 8.000đ).</p>
+        <label class="field pay-gift-field" for="pay-gift-code">
+          <span>Mã quà tặng (không bắt buộc)</span>
+          <div class="gift-row">
+            <input id="pay-gift-code" type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Nhập mã quà tặng nếu có">
+            <button class="btn" id="pay-gift-apply" type="button">Áp dụng</button>
+          </div>
+        </label>
+        <p class="form-hint pay-gift-hint" id="pay-gift-hint">Mã quà tặng giúp giảm số tiền cần chuyển khoản.</p>
         <div id="pay-initial" class="pay-initial">
           <button id="pay-start" class="btn btn-primary pay-start-btn" type="button">💳 Tạo mã QR thanh toán 30.000đ</button>
           <button id="pay-wallet" class="btn" type="button" hidden></button>
@@ -111,6 +119,7 @@
             <div class="form-hint" id="pay-countdown"></div>
           </div>
           <div class="pay-info">
+            <div class="pay-row" id="pay-discount-row" hidden><span>Giảm giá</span><strong id="pay-discount">—</strong></div>
             <div class="pay-row"><span>Số tiền</span><strong id="pay-amount">30.000đ</strong></div>
             <div class="pay-row"><span>Nội dung chuyển khoản</span><strong id="pay-code">—</strong></div>
             <div class="pay-row"><span>Ngân hàng</span><strong id="pay-bank">VietinBank</strong></div>
@@ -171,6 +180,7 @@
     <section class="action-bar" aria-label="Thao tác nhanh">
       <button class="btn btn-primary" id="btn-add-target" type="button" title="Thêm link Facebook, Instagram, TikTok để theo dõi">➕ Thêm link</button>
       <button class="btn btn-pay" id="btn-payment" type="button" title="Thanh toán / gia hạn bằng mã QR" hidden>💳 Thanh toán / Gia hạn</button>
+      <button class="btn" id="btn-report" type="button" title="Báo cáo các lần chuyển LIVE / DIE" hidden>📊 Báo cáo</button>
       <button class="btn btn-notify" id="btn-notify" type="button" title="Bật hoặc tắt thông báo trên ứng dụng" hidden>🔔 Nhận thông báo trên ứng dụng</button>
       <button class="btn btn-tg" id="btn-telegram" type="button" title="Nhận cảnh báo khi nick đổi trạng thái qua Telegram">🔔 Nhận thông báo Telegram</button>
       <div class="bulk-menu-wrap" id="bulk-menu-wrap" hidden>
@@ -216,6 +226,10 @@
           <input id="edit-name" type="text" maxlength="120" placeholder="Tên nick" autocomplete="off">
         </label>
         <label class="field">
+          <span>Nhãn riêng</span>
+          <input id="edit-label" type="text" maxlength="120" placeholder="Ví dụ: CTV của A" autocomplete="off">
+        </label>
+        <label class="field">
           <span>Ghi chú</span>
           <textarea id="edit-note" rows="3" maxlength="300" placeholder="Ghi chú (không bắt buộc)"></textarea>
         </label>
@@ -228,7 +242,13 @@
             <option value="off">🔕 Tắt cảnh báo nick này</option>
           </select>
         </label>
-        <p class="form-hint">Thay đổi được lưu ngay và hiển thị trên trang này. Tắt cảnh báo không ảnh hưởng theo dõi trạng thái hay lịch sử.</p>
+        <fieldset class="watch-fieldset">
+          <legend>Theo dõi thay đổi của nick</legend>
+          <label class="check-row" for="edit-watch-name"><input id="edit-watch-name" type="checkbox" checked><span>👤 Tên hiển thị</span></label>
+          <label class="check-row" for="edit-watch-avatar"><input id="edit-watch-avatar" type="checkbox" checked><span>🖼 Ảnh đại diện</span></label>
+          <label class="check-row" for="edit-watch-verified"><input id="edit-watch-verified" type="checkbox" checked><span>☑️ Tích xanh</span></label>
+        </fieldset>
+        <p class="form-hint">Thay đổi được lưu ngay và hiển thị trên trang này. Khi bật theo dõi tên / ảnh / tích xanh, bạn sẽ nhận thông báo nếu thông tin đó thay đổi (áp dụng khi cảnh báo đang bật cho cả LIVE và DIE). Tắt cảnh báo không ảnh hưởng theo dõi trạng thái hay lịch sử.</p>
         <div class="form-actions">
           <button class="btn" type="button" data-close>Hủy</button>
           <button class="btn btn-primary" type="submit">💾 Lưu thay đổi</button>
@@ -260,9 +280,19 @@
         </label>
         <p class="form-hint">Có thể dán nhiều link cùng lúc (tối đa 20 dòng). Hỗ trợ link Facebook (facebook.com/ten.nick, profile.php?id=…, /people/…, /pages/…, username/ID số và cả link chia sẻ dạng facebook.com/share/…), Instagram (instagram.com/ten.tai.khoan) và TikTok (tiktok.com/@ten.tai.khoan).</p>
         <label class="field">
+          <span>Nhãn riêng (không bắt buộc)</span>
+          <input id="add-label" type="text" maxlength="120" placeholder="Ví dụ: CTV của A" autocomplete="off">
+        </label>
+        <label class="field">
           <span>Ghi chú</span>
           <textarea id="add-note" rows="3" maxlength="300" placeholder="Ghi chú (không bắt buộc)"></textarea>
         </label>
+        <fieldset class="watch-fieldset">
+          <legend>Theo dõi thay đổi của nick</legend>
+          <label class="check-row" for="add-watch-name"><input id="add-watch-name" type="checkbox" checked><span>👤 Tên hiển thị</span></label>
+          <label class="check-row" for="add-watch-avatar"><input id="add-watch-avatar" type="checkbox" checked><span>🖼 Ảnh đại diện</span></label>
+          <label class="check-row" for="add-watch-verified"><input id="add-watch-verified" type="checkbox" checked><span>☑️ Tích xanh</span></label>
+        </fieldset>
         <p class="form-error" id="add-error" hidden></p>
         <p class="form-hint">Sau khi thêm, nick sẽ được kiểm tra ngay và tự cập nhật ở lượt quét tới (trong khoảng 1 phút). Link chia sẻ rút gọn (/share/…) được tự mở thành hồ sơ/Trang khi thêm.</p>
         <div class="form-actions">
@@ -376,6 +406,14 @@
     </div>
   </div>
 
+  <div id="report-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="modal-card modal-wide">
+      <button class="modal-close" type="button" data-close aria-label="Đóng">✕</button>
+      <h3 id="report-title">📊 Báo cáo chuyển LIVE ↔ DIE</h3>
+      <div id="report-body" class="modal-body"><p class="form-hint">Đang tải báo cáo…</p></div>
+    </div>
+  </div>
+
   <div id="locked-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="locked-title">
     <div class="modal-card modal-sm">
       <h3 id="locked-title">🔒 Tài khoản đã bị khoá</h3>
@@ -405,7 +443,7 @@
   <button class="support-fab" id="btn-support" type="button" title="Liên hệ hỗ trợ" aria-label="Liên hệ hỗ trợ">💬<span>Hỗ trợ</span></button>
 
   <div id="support-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="support-title">
-    <div class="modal-card modal-sm">
+    <div class="modal-card">
       <button class="modal-close" type="button" data-close aria-label="Đóng">✕</button>
       <h3 id="support-title">💬 Liên hệ hỗ trợ</h3>
       <p class="modal-body">Cần hỗ trợ thanh toán hoặc gặp lỗi khi sử dụng? Gửi cho admin <strong>mã giao dịch SEVQR…</strong> (hoặc ảnh chuyển khoản) kèm UID Telegram của bạn.</p>
@@ -413,6 +451,28 @@
         <p class="step-text">Nếu sau 5 phút chuyển khoản chưa được kích hoạt, hãy nhắn admin để được kiểm tra thủ công.</p>
         <div class="form-actions">
           <a class="btn btn-primary btn-block" id="support-link" href="https://t.me/Dvfb_live_bot?start=hotro" target="_blank" rel="noopener noreferrer">📲 Nhắn Telegram hỗ trợ</a>
+        </div>
+      </div>
+      <div class="step-box support-form-box" id="feedback-box">
+        <div class="step-title">📨 Gửi góp ý</div>
+        <p class="step-text">Góp ý chung về CheckLive (tính năng, trải nghiệm sử dụng…). Quản trị viên sẽ nhận được thông báo ngay.</p>
+        <textarea id="feedback-message" rows="3" maxlength="1500" placeholder="Nhập nội dung góp ý…"></textarea>
+        <p class="form-hint" id="feedback-hint" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="feedback-submit" type="button">📨 Gửi góp ý</button>
+        </div>
+      </div>
+      <div class="step-box support-form-box" id="error-box">
+        <div class="step-title">⚠️ Báo lỗi trạng thái nick</div>
+        <p class="step-text">Chọn nick đang bị báo sai trạng thái và mô tả điều bạn thấy — admin sẽ kiểm tra và cập nhật.</p>
+        <label class="field" for="error-target">
+          <span>Nick đang báo sai (không bắt buộc)</span>
+          <select id="error-target"><option value="">— Không chọn nick cụ thể —</option></select>
+        </label>
+        <textarea id="error-message" rows="3" maxlength="1500" placeholder="Ví dụ: Nick đang LIVE nhưng hệ thống báo DIE…"></textarea>
+        <p class="form-hint" id="error-hint" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="error-submit" type="button">⚠️ Gửi báo lỗi</button>
         </div>
       </div>
       <p class="form-hint">Thông tin thêm về dịch vụ: <a href="pr.html">Giới thiệu CheckLive</a> · <a href="policy.html">Chính sách &amp; điều khoản</a></p>

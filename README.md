@@ -116,7 +116,7 @@ window.CHECKLIVE_CONFIG = {
 
 ### Bước 4 — Đưa thư mục `site/` lên Vercel / GitHub Pages
 
-- **Vercel (khuyến nghị):** đưa thư mục `site/` lên repo (ví dụ nhánh `main`, thư mục `checklive/`); địa chỉ chính thức `https://huithienthanh.vercel.app/checklive/`.
+- **Vercel (khuyến nghị):** đưa thư mục `site/` lên repo (ví dụ nhánh `main`, thư mục `checklive/`); địa chỉ chính thức `https://checklive.online/`.
 - **GitHub Pages:** bật Pages cho repo, đặt thư mục gốc là nơi chứa `site/`.
 - Trang dùng đường dẫn tương đối nên chạy được cả ở `/checklive/` lẫn tên miền riêng.
 - Sau khi cập nhật file, bump số `?v=` trong `index.html` và `CACHE` trong `sw.js` (đang là `checklive-static-v6`) để người dùng nhận bản mới.
@@ -129,8 +129,8 @@ Import và chọn credential theo hướng dẫn trong [`../n8n/README.md`](../n
 
 ## 4. OneSignal (thông báo đẩy trên web — tuỳ chọn)
 
-1. Tạo ứng dụng **Web Push** trên [OneSignal](https://onesignal.com) cho đúng tên miền (origin) `https://huithienthanh.vercel.app` — **không dùng lại app của tên miền cũ** (vd `chonanhnhanh.vn`): mỗi app Web Push OneSignal gắn với 1 origin, app cũ sẽ làm SDK không khởi tạo được trên Vercel (nút bị kẹt “Đang chuẩn bị thông báo…”).
-   - Site URL nhập `https://huithienthanh.vercel.app` (không kèm `/checklive/`).
+1. Tạo ứng dụng **Web Push** trên [OneSignal](https://onesignal.com) cho đúng tên miền (origin) `https://checklive.online` — **không dùng lại app của tên miền cũ** (vd `chonanhnhanh.vn`): mỗi app Web Push OneSignal gắn với 1 origin, app cũ sẽ làm SDK không khởi tạo được trên Vercel (nút bị kẹt “Đang chuẩn bị thông báo…”).
+   - Site URL nhập `https://checklive.online` (không kèm `/checklive/`).
    - Chọn **Custom Code** (hoặc Typical Site → Advanced Push Settings → Customize service worker paths: path/scope `/checklive/push/onesignal/`, filename `OneSignalSDKWorker.js`) để khớp với `serviceWorkerPath` trong `js/app.js`.
 2. Điền **App ID** mới vào `ONESIGNAL_APP_ID` trong `js/config.js` (chỉ App ID công khai — **không** đặt App API Key vào web).
 3. Điền `onesignal_app_id` + `onesignal_api_key` (App API Key của app mới) trong `checklive_settings` + `site_url` (link mở khi bấm thông báo):
@@ -139,11 +139,11 @@ Import và chọn credential theo hướng dẫn trong [`../n8n/README.md`](../n
 insert into public.checklive_settings (key, value) values
   ('onesignal_app_id', '<ONESIGNAL_APP_ID>'),
   ('onesignal_api_key', '<ONESIGNAL_APP_API_KEY>'),
-  ('site_url', 'https://huithienthanh.vercel.app/checklive/')
+  ('site_url', 'https://checklive.online/')
 on conflict (key) do update set value = excluded.value;
 ```
 
-4. Workflow n8n **không cần node Set cấu hình** và **không nhúng App API Key vào JSON workflow** (repo công khai): node `Lấy cấu hình và người nhận` đọc `onesignal_app_id`, `onesignal_api_key`, `site_url` từ bảng `checklive_settings`; nếu `site_url` trống hoặc còn là `chonanhnhanh.vn` thì workflow tự dùng `https://huithienthanh.vercel.app/checklive` khi tạo link thông báo.
+4. Workflow n8n **không cần node Set cấu hình** và **không nhúng App API Key vào JSON workflow** (repo công khai): node `Lấy cấu hình và người nhận` đọc `onesignal_app_id`, `onesignal_api_key`, `site_url` từ bảng `checklive_settings`; nếu `site_url` trống hoặc còn là `chonanhnhanh.vn` thì workflow tự dùng `https://checklive.online` khi tạo link thông báo.
 5. Khi nick đổi trạng thái, ngoài tin Telegram cho **chủ nick** (và admin), workflow gửi 1 push OneSignal **chỉ tới thiết bị của chủ nick** qua `include_aliases: { external_id: [owner_uid] }` (trang gọi `OneSignal.login(uid)` khi đã có UID Telegram):
    - Tiêu đề: `🔴 CheckLive — NICK ĐÃ DIE` / `🟢 CheckLive — NICK ĐÃ LIVE TRỞ LẠI`
    - Nội dung: `Tên FB (UID …) · DIE/LIVE · giờ VN · ghi chú`
@@ -255,7 +255,7 @@ Các file service worker không đụng nhau: `sw.js` (giao diện, cache) và `
 ## 11. Tính năng nâng cao (bản mới)
 
 - **Chia sẻ link vào CheckLive (PWA Share Target):** `manifest.webmanifest` có `share_target` (`./?share=1`) — trên điện thoại bấm Chia sẻ link Facebook/Instagram/TikTok → chọn CheckLive để điền sẵn link vào form thêm nick. Có shortcut `./?add=1` mở thẳng form thêm link.
-- **Mã giới thiệu tự động:** link `https://huithienthanh.vercel.app/checklive/?ref=CLxxxxxxxx` hoặc bot `/start ref_CLxxxxxxxx` — web lưu mã vào `localStorage`, tự điền vào ô mã giới thiệu khi thanh toán; nút **Sao chép link** trong banner ví tạo link giới thiệu sẵn.
+- **Mã giới thiệu tự động:** link `https://checklive.online/?ref=CLxxxxxxxx` hoặc bot `/start ref_CLxxxxxxxx` — web lưu mã vào `localStorage`, tự điền vào ô mã giới thiệu khi thanh toán; nút **Sao chép link** trong banner ví tạo link giới thiệu sẵn.
 - **Ví hoa hồng dùng để gia hạn:** nút **Dùng số dư ví thanh toán** trong hộp thoại thanh toán gọi `op=wallet_pay` → SQL `checklive_wallet_pay(uid, months)` trừ `wallet_balance`, cộng dồn `paid_until`, ghi `checklive_wallet_tx` kind `renewal` (không phát sinh hoa hồng mới). Nếu ví chưa đủ, web báo số dư còn thiếu.
 - **Cảnh báo riêng từng nick:** cột `checklive_targets.alert_mode` (`all` mặc định, `live`, `die`, `off`) chọn trong modal Sửa; workflow quét tôn trọng cài đặt này (lịch sử vẫn ghi bình thường).
 - **Giờ yên tĩnh:** `checklive_members.quiet_enabled/quiet_start/quiet_end` (giờ VN) chỉnh trong modal Telegram, gọi `op=quiet_pref` → SQL `checklive_quiet_pref`; workflow quét bỏ gửi Telegram cho chủ nick trong khoảng giờ này, thông báo ứng dụng vẫn gửi.
@@ -263,3 +263,46 @@ Các file service worker không đụng nhau: `sw.js` (giao diện, cache) và `
 - **Bot kiểm tra ngay:** nút inline **⚡ Kiểm tra ngay** trên tin cảnh báo và lệnh `/check <link hoặc tên nick>` đánh dấu `force_check_at` để workflow quét ưu tiên nick đó ở lượt kế tiếp; `/main` hướng dẫn thêm các tính năng mới.
 - **Báo cáo quản trị (chỉ admin Telegram):** nút **📊 Quản trị** trên web gọi `op=admin_stats` → SQL `checklive_admin_stats(uid)`: doanh thu hôm nay/tháng/tổng, 14 ngày gần nhất, đơn gần đây, top người giới thiệu, trạng thái dịch vụ (số nick, nick lỗi quét, thành viên, tổng ví) kèm xuất CSV.
 - **Gợi ý iPhone/iPad:** modal thông báo hướng dẫn rõ Safari → Chia sẻ → Thêm vào Màn hình chính → mở CheckLive → Bật thông báo; Telegram vẫn là kênh chính.
+
+---
+
+## Cập nhật mới: tên miền checklive.online + 6 tính năng (SQL `migration-features.sql`)
+
+Trang chính thức nay chạy tại **https://checklive.online/** (repo GitHub `phuoclam095-bot/checklive`, tệp `CNAME` = `checklive.online`). Toàn bộ link cũ Vercel / chonanhnhanh đã được thay bằng `https://checklive.online`. Sau khi cập nhật, vào OneSignal → ứng dụng Web Push → **Settings → Web Configuration** thêm tên miền `https://checklive.online` vào danh sách tên miền được phép để thông báo đẩy hoạt động trên tên miền mới.
+
+### 1) SQL cần chạy
+Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public-read.sql`) trong Supabase → SQL Editor. File an toàn khi chạy lại nhiều lần, giữ nguyên dữ liệu hiện có.
+
+### 2) Nhắc sắp hết hạn trước 1 ngày
+- `checklive_due_reminders()` chỉ gửi nhắc `paid_1d` khi gói trả phí còn ≤ 1 ngày (bỏ nhắc trước 3 ngày); dùng thử vẫn nhắc `trial_3h` / `trial_1h`.
+- `checklive_member_access()` trả thêm `expires_at`, `remaining_seconds`, `expiry_warning` (`paid_1d` / `trial_3h` / rỗng).
+- Web hiển thị banner cảnh báo `⏳ Gói sắp hết hạn` (còn ≤ 1 ngày) hoặc `⏳ Dùng thử sắp kết thúc` (còn ≤ 3 giờ), tự cập nhật mỗi ~60 giây; bot `/start` cũng nhắc khi sắp hết hạn. Telegram + ứng dụng nhận cùng nội dung từ workflow nhắc hạn.
+
+### 3) Theo dõi tên hiển thị / ảnh đại diện / tích xanh
+- Cột mới trên `checklive_targets`: `watch_name`, `watch_avatar`, `watch_verified` (mặc định bật), `is_verified` (trạng thái tích xanh), `label` (nhãn riêng).
+- Workflow quét (`checklive-check-alerts.json`) làm mới hồ sơ mỗi 30 phút khi bật theo dõi thông tin, nhận diện tích xanh (`fetched_verified`), lưu `is_verified`, và gửi cảnh báo `🔔 THÔNG TIN NICK THAY ĐỔI` khi tên / ảnh / tích xanh đổi (chỉ khi mục đó đang bật theo dõi, nick đã có dữ liệu gốc, cảnh báo nick đang `all` và công tắc chung đang bật; tôn trọng tắt Telegram / giờ yên tĩnh / OneSignal như cảnh báo LIVE–DIE).
+- Web: sửa trong hộp thoại ✏️ Sửa hoặc thêm mới (nhãn + 3 ô bật/tắt); thẻ hiển thị `🏷 nhãn`, dấu `✓` tích xanh, chip `🔕 Bỏ theo dõi`.
+- Bot: bảng điều khiển từng nick có 3 nút `👤 Tên`, `🖼 Ảnh`, `☑️ Tích xanh` (bấm để bật/tắt), callback `wname` / `wavatar` / `wverified`.
+
+### 4) Nhãn riêng cho nick (ví dụ "CTV của A")
+- Web: ô **Nhãn riêng** khi thêm/sửa nick; tìm kiếm bao gồm nhãn.
+- Bot: `/nhan <link hoặc số thứ tự trong /list> <nhãn>` để đặt nhãn, `/nhan <link hoặc số> -` để xóa nhãn. Danh sách `/list`, bảng điều khiển, báo cáo, cảnh báo đều hiển thị `🏷 Nhãn`.
+
+### 5) Báo cáo `/baocao` — chỉ đếm lần chuyển LIVE ↔ DIE thật
+- Hàm `checklive_transition_report(p_uid, p_query)` chỉ lấy các dòng lịch sử có `status` và `prev_status` đều thuộc `live` / `die` và khác nhau (bỏ `pending`, chưa rõ, lỗi, lần đầu); trả tổng số lần, LIVE→DIE, DIE→LIVE, theo từng nick và danh sách lần chuyển gần đây (nick / thời gian / trạng thái), không có thống kê thời lượng LIVE dài nhất.
+- Bot: `/baocao` (có thể kèm từ khóa: `/baocao <từ khóa>`).
+- Web: nút **📊 Báo cáo** trên thanh thao tác (gọi `op=report`), hiển thị cùng số liệu.
+
+### 6) Mã quà tặng dùng làm mã giảm giá khi thanh toán
+- Bảng mới `checklive_gift_codes` (mã, loại giảm `amount`/`percent`, giá trị, số lượt tối đa, đã dùng, hạn dùng, ghi chú, đang bật) và `checklive_gift_redemptions`; `checklive_payments` thêm `gift_code`, `discount_amount`.
+- Nhập mã quà tặng ở màn hình thanh toán VietQR → **Áp dụng** (gọi `op=gift_check`) → giảm trực tiếp số tiền QR (tối thiểu còn 1.000đ), `op=payment_start` nhận thêm `gift_code`; khi SePay xác nhận, hệ thống tăng lượt dùng, ghi lịch sử và báo trong tin thanh toán.
+- Admin: mục **🎁 Mã quà tặng giảm giá** trong cửa sổ Quản trị — tạo mã (hoặc để trống để tự sinh), chọn giảm số tiền / phần trăm, số lượt tối đa, hạn dùng, ghi chú; bật/tắt/xóa (`op=admin_gift`, các action `list` / `create` / `toggle` / `delete`).
+
+### 7) Góp ý chung + báo lỗi trạng thái nick
+- Bảng mới `checklive_feedback` (uid, loại `feedback`/`error`, link nick, nội dung, tên/trạng thái nick lúc gửi, trạng thái xử lý, ghi chú admin).
+- Hàm `checklive_feedback_submit` (chống spam: tối đa 10 góp ý / 10 phút, cách nhau 5 giây; gửi thông báo Telegram cho admin) và `checklive_admin_feedback` (list / set_status / delete).
+- Bot: `/gopy <nội dung>` gửi góp ý, `/baoloi <link hoặc số thứ tự> <mô tả>` báo lỗi trạng thái; menu có nút **📨 Góp ý**.
+- Web: cửa sổ 💬 Hỗ trợ có thêm **📨 Gửi góp ý** và **⚠️ Báo lỗi trạng thái nick** (chọn nick từ danh sách); mỗi thẻ nick có nút **⚠️ Báo lỗi** điền sẵn nick. Admin xem và đánh dấu đã xem / đã xử lý / xóa trong cửa sổ Quản trị (`op=feedback_submit`, `op=admin_feedback`).
+
+### 8) Workflow n8n cần import lại
+`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=32`, `css/style.css?v=20`.

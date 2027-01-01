@@ -1,5 +1,5 @@
 /* ============================================================================
- * CheckLive — cấu hình trang web tĩnh (Vercel / GitHub Pages)
+ * CheckLive — cấu hình trang web tĩnh (https://checklive.online)
  * ----------------------------------------------------------------------------
  * KHÔNG đặt khoá Supabase / mật khẩu / token trong file này.
  * Trang chỉ gọi 1 địa chỉ webhook của n8n; n8n dùng node Postgres đã liên kết
@@ -18,7 +18,7 @@ window.CHECKLIVE_CONFIG = {
   // Địa chỉ webhook n8n (Production URL của node Webhook CheckLive)
   WEBHOOK_URL: "https://wsm.congtubaclieu.com.vn/webhook/checklive-web",
 
-  // OneSignal Web Push — App ID của app tạo cho tên miền Vercel (công khai; KHÔNG dán App API Key vào đây)
+  // OneSignal Web Push — App ID công khai (nhớ thêm tên miền checklive.online vào phần cài đặt web của OneSignal)
   ONESIGNAL_APP_ID: "fce30e02-b2b9-46ec-b764-57344c3a7b4c",
 
   // Bot Telegram dùng để khách lấy UID và nhận cảnh báo (không có dấu @)
