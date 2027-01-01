@@ -598,7 +598,33 @@ revoke all on function public.checklive_admin_user_action(text, text, text, inte
 grant execute on function public.checklive_admin_user_action(text, text, text, integer, text) to service_role;
 
 -- Gửi thông báo Telegram thủ công từ admin tới nhiều UID (dán danh sách hoặc chọn UID đã từng sử dụng).
-create or replace function public.checklive_admin_broadcast(p_admin_uid text, p_uids text, p_message text)
+-- Chuyển Markdown cơ bản sang HTML cho Telegram (escape HTML trước cho an toàn)
+create or replace function public.checklive_md_to_html(p_text text)
+returns text
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select regexp_replace(
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(
+          replace(replace(replace(coalesce(p_text, ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'),
+          '`([^`\n]+)`', '<code>\1</code>', 'g'
+        ),
+        '\[([^\]]+)\]\((https?://[^)\s]+)\)', '<a href="\2">\1</a>', 'g'
+      ),
+      '\*\*([^*\n]+)\*\*', '<b>\1</b>', 'g'
+    ),
+    '__([^_\n]+)__', '<b>\1</b>', 'g'
+  );
+$$;
+revoke all on function public.checklive_md_to_html(text) from public, anon, authenticated;
+grant execute on function public.checklive_md_to_html(text) to service_role;
+
+-- Gửi thông báo Telegram thủ công từ admin tới nhiều UID (hỗ trợ Markdown + ảnh kèm theo)
+drop function if exists public.checklive_admin_broadcast(text, text, text);
+create or replace function public.checklive_admin_broadcast(p_admin_uid text, p_uids text, p_message text, p_photo_url text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -610,6 +636,8 @@ declare
   v_token text;
   v_locked boolean := false;
   v_msg text := left(btrim(coalesce(p_message, '')), 3500);
+  v_html text;
+  v_photo text := left(btrim(coalesce(p_photo_url, '')), 500);
   v_item text;
   v_seen text[] := '{}';
   v_invalid text[] := '{}';
@@ -631,10 +659,14 @@ begin
   if v_msg = '' then
     return jsonb_build_object('ok', false, 'error', 'message');
   end if;
+  if v_photo <> '' and v_photo !~* '^https?://[^\s]+$' then
+    return jsonb_build_object('ok', false, 'error', 'photo_url', 'message', 'Link ảnh phải là địa chỉ http:// hoặc https:// công khai.');
+  end if;
   select btrim(coalesce((select value from public.checklive_settings where key = 'telegram_bot_token'), '')) into v_token;
   if v_token = '' then
     return jsonb_build_object('ok', false, 'error', 'no_bot');
   end if;
+  v_html := public.checklive_md_to_html(v_msg);
   for v_item in
     select x from regexp_split_to_table(regexp_replace(coalesce(p_uids, ''), '[^0-9-]+', ' ', 'g'), '\s+') as x
   loop
@@ -655,19 +687,43 @@ begin
       return jsonb_build_object('ok', false, 'error', 'too_many', 'sent', v_sent, 'invalid', to_jsonb(v_invalid));
     end if;
     v_seen := array_append(v_seen, v_item);
-    perform net.http_post(
-      url := 'https://api.telegram.org/bot' || v_token || '/sendMessage',
-      body := jsonb_build_object('chat_id', v_item, 'text', v_msg, 'disable_web_page_preview', true),
-      headers := jsonb_build_object('Content-Type', 'application/json'),
-      timeout_milliseconds := 5000
-    );
+    if v_photo <> '' then
+      if length(v_html) <= 1024 then
+        perform net.http_post(
+          url := 'https://api.telegram.org/bot' || v_token || '/sendPhoto',
+          body := jsonb_build_object('chat_id', v_item, 'photo', v_photo, 'caption', v_html, 'parse_mode', 'HTML'),
+          headers := jsonb_build_object('Content-Type', 'application/json'),
+          timeout_milliseconds := 5000
+        );
+      else
+        perform net.http_post(
+          url := 'https://api.telegram.org/bot' || v_token || '/sendPhoto',
+          body := jsonb_build_object('chat_id', v_item, 'photo', v_photo),
+          headers := jsonb_build_object('Content-Type', 'application/json'),
+          timeout_milliseconds := 5000
+        );
+        perform net.http_post(
+          url := 'https://api.telegram.org/bot' || v_token || '/sendMessage',
+          body := jsonb_build_object('chat_id', v_item, 'text', v_html, 'parse_mode', 'HTML', 'disable_web_page_preview', true),
+          headers := jsonb_build_object('Content-Type', 'application/json'),
+          timeout_milliseconds := 5000
+        );
+      end if;
+    else
+      perform net.http_post(
+        url := 'https://api.telegram.org/bot' || v_token || '/sendMessage',
+        body := jsonb_build_object('chat_id', v_item, 'text', v_html, 'parse_mode', 'HTML', 'disable_web_page_preview', true),
+        headers := jsonb_build_object('Content-Type', 'application/json'),
+        timeout_milliseconds := 5000
+      );
+    end if;
     v_sent := v_sent + 1;
   end loop;
   return jsonb_build_object('ok', true, 'sent', v_sent, 'total', array_length(v_seen, 1),
-    'uids', to_jsonb(v_seen), 'invalid', to_jsonb(v_invalid));
+    'uids', to_jsonb(v_seen), 'invalid', to_jsonb(v_invalid), 'photo', v_photo <> '');
 end;
 $$;
-revoke all on function public.checklive_admin_broadcast(text, text, text) from public, anon, authenticated;
-grant execute on function public.checklive_admin_broadcast(text, text, text) to service_role;
+revoke all on function public.checklive_admin_broadcast(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.checklive_admin_broadcast(text, text, text, text) to service_role;
 
 notify pgrst, 'reload schema';
