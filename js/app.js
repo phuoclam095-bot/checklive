@@ -492,9 +492,6 @@
     var noteHtml = (cfg.SHOW_NOTES && t.note)
       ? '<div class="card-note"><span class="ico" aria-hidden="true">📝</span><span>' + esc(t.note) + '</span></div>'
       : '';
-    var labelHtml = t.label
-      ? '<div class="card-label" title="Nhãn riêng"><span class="ico" aria-hidden="true">🏷</span><span>' + esc(t.label) + '</span></div>'
-      : '';
 
     var meta = [];
     if (t.last_changed_at) {
@@ -509,20 +506,14 @@
     }
     var modeLabel = liveModeLabel(t.alert_mode);
     if (modeLabel) meta.push('<span class="meta-chip" title="Cài đặt cảnh báo riêng của nick này">' + esc(modeLabel) + '</span>');
-    var offWatches = [];
-    if (t.watch_name === false) offWatches.push('Tên');
-    if (t.watch_avatar === false) offWatches.push('Ảnh');
-    if (t.watch_verified === false) offWatches.push('Tích xanh');
-    if (offWatches.length) meta.push('<span class="meta-chip" title="Không theo dõi thay đổi các mục này">🔕 Bỏ theo dõi: ' + esc(offWatches.join(', ')) + '</span>');
     if (!meta.length) meta.push('<span class="meta-chip">🕒 Chưa có lần kiểm tra nào</span>');
 
     var watchOn = function (v) { return v !== false; };
     var watchHtml =
-      '<div class="watch-toggles" role="group" aria-label="Bật/tắt theo dõi thay đổi của nick">' +
-        '<span class="watch-label">Theo dõi thay đổi:</span>' +
-        '<button class="watch-toggle' + (watchOn(t.watch_name) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="name" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_name) ? 'true' : 'false') + '" title="Bật/tắt theo dõi tên hiển thị">👤 Tên: ' + (watchOn(t.watch_name) ? 'Bật' : 'Tắt') + '</button>' +
-        '<button class="watch-toggle' + (watchOn(t.watch_avatar) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="avatar" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_avatar) ? 'true' : 'false') + '" title="Bật/tắt theo dõi ảnh đại diện">🖼 Ảnh: ' + (watchOn(t.watch_avatar) ? 'Bật' : 'Tắt') + '</button>' +
-        '<button class="watch-toggle' + (watchOn(t.watch_verified) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="verified" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_verified) ? 'true' : 'false') + '" title="Bật/tắt theo dõi tích xanh">☑️ Tích xanh: ' + (watchOn(t.watch_verified) ? 'Bật' : 'Tắt') + '</button>' +
+      '<div class="watch-toggles" role="group" aria-label="Bật/tắt theo dõi thay đổi: tên hiển thị, ảnh đại diện, tích xanh">' +
+        '<button class="watch-toggle' + (watchOn(t.watch_name) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="name" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_name) ? 'true' : 'false') + '" title="' + (watchOn(t.watch_name) ? 'Đang theo dõi tên hiển thị — bấm để tắt' : 'Đang tắt theo dõi tên hiển thị — bấm để bật') + '"><span class="watch-dot" aria-hidden="true"></span>👤 Tên</button>' +
+        '<button class="watch-toggle' + (watchOn(t.watch_avatar) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="avatar" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_avatar) ? 'true' : 'false') + '" title="' + (watchOn(t.watch_avatar) ? 'Đang theo dõi ảnh đại diện — bấm để tắt' : 'Đang tắt theo dõi ảnh đại diện — bấm để bật') + '"><span class="watch-dot" aria-hidden="true"></span>🖼 Ảnh</button>' +
+        '<button class="watch-toggle' + (watchOn(t.watch_verified) ? ' is-on' : '') + '" type="button" data-act="watch" data-field="verified" data-url="' + esc(t.url) + '" aria-pressed="' + (watchOn(t.watch_verified) ? 'true' : 'false') + '" title="' + (watchOn(t.watch_verified) ? 'Đang theo dõi tích xanh — bấm để tắt' : 'Đang tắt theo dõi tích xanh — bấm để bật') + '"><span class="watch-dot" aria-hidden="true"></span>☑️ Tích xanh</button>' +
       '</div>';
 
     var toggleLabel = t.paused ? '▶️ Theo dõi tiếp' : '⏸ Tạm dừng';
@@ -551,11 +542,11 @@
           '</h3>' +
           '<div class="sub"><span class="kind-chip platform-chip platform-' + pfKey + '">' + kindLabel + '</span>' +
             (handleText ? '<span class="handle" title="' + esc(handleText) + '">' + esc(handleText) + '</span>' : '') +
+            (t.label ? '<span class="card-label" title="Nhãn riêng: ' + esc(t.label) + '"><span aria-hidden="true">🏷</span><span class="card-label-text">' + esc(t.label) + '</span></span>' : '') +
           '</div>' +
         '</div>' +
         '<span class="pill" title="Trạng thái hiện tại"><span class="pill-dot" aria-hidden="true"></span>' + esc(v.label) + '</span>' +
       '</div>' +
-      labelHtml +
       noteHtml +
       '<a class="card-link" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer" title="Mở ' + esc(PLATFORMS[pfKey].label) + ': ' + esc(t.url) + '">' +
         '<span class="ico" aria-hidden="true">🔗</span><span class="link-text">' + esc(prettyUrl(t.url)) + '</span>' + ARROW_SVG +

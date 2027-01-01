@@ -144,7 +144,7 @@ on conflict (key) do update set value = excluded.value;
 ```
 
 4. Workflow n8n **không cần node Set cấu hình** và **không nhúng App API Key vào JSON workflow** (repo công khai): node `Lấy cấu hình và người nhận` đọc `onesignal_app_id`, `onesignal_api_key`, `site_url` từ bảng `checklive_settings`; nếu `site_url` trống hoặc còn là `chonanhnhanh.vn` thì workflow tự dùng `https://checklive.online` khi tạo link thông báo.
-5. Khi nick đổi trạng thái, ngoài tin Telegram cho **chủ nick** (và admin), workflow gửi 1 push OneSignal **chỉ tới thiết bị của chủ nick** qua `include_aliases: { external_id: [owner_uid] }` (trang gọi `OneSignal.login(uid)` khi đã có UID Telegram):
+5. Khi nick đổi trạng thái, ngoài tin Telegram cho **chủ nick**, workflow gửi 1 push OneSignal **chỉ tới thiết bị của chủ nick** qua `include_aliases: { external_id: [owner_uid] }` (trang gọi `OneSignal.login(uid)` khi đã có UID Telegram):
    - Tiêu đề: `🔴 CheckLive — NICK ĐÃ DIE` / `🟢 CheckLive — NICK ĐÃ LIVE TRỞ LẠI`
    - Nội dung: `Tên FB (UID …) · DIE/LIVE · giờ VN · ghi chú`
    - URL khi bấm: `<site_url>/?nick=<link Facebook>` (hoặc link Facebook nếu chưa có `site_url`).
@@ -305,11 +305,11 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
 - Web: cửa sổ 💬 Hỗ trợ có thêm **📨 Gửi góp ý** và **⚠️ Báo lỗi trạng thái nick** (chọn nick từ danh sách); mỗi thẻ nick có nút **⚠️ Báo lỗi** điền sẵn nick. Admin xem và đánh dấu đã xem / đã xử lý / xóa trong cửa sổ Quản trị (`op=feedback_submit`, `op=admin_feedback`).
 
 ### 8) Workflow n8n cần import lại
-`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=36`, `css/style.css?v=22`.
+`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=37`, `css/style.css?v=23`.
 
 ### Cập nhật: nút lấy tin nhắn quảng cáo mã quà tặng + banner web
 - Trong **📊 Quản trị → 🎁 Mã quà tặng giảm giá**, mỗi mã có thêm:
   - **📋 Lấy tin nhắn**: sao chép tin nhắn quảng cáo mã (kèm mức giảm, hạn dùng, link web) để dán gửi Telegram/Zalo.
   - **📣 Gửi Telegram**: điền sẵn tin nhắn vào mục **Gửi thông báo Telegram cho nhiều UID** bên dưới để chọn UID và gửi.
   - **📢 Bật banner web / 🛑 Tắt banner web**: bật banner quảng cáo mã ở đầu trang web và trong cửa sổ thanh toán (chỉ một mã hiện banner tại một thời điểm); khách bấm **🎁 Dùng mã ngay** để tự điền mã và tạo QR đã giảm.
-- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=22`, `js/app.js?v=36`).
+- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=23`, `js/app.js?v=37`).
