@@ -16,6 +16,7 @@
   var DEFAULTS = {
     WEBHOOK_URL: '',
     UPLOAD_URL: '',
+    BROADCAST_URL: '',
     ONESIGNAL_APP_ID: '',
     TELEGRAM_BOT_USERNAME: 'Dvfb_live_bot',
     SITE_NAME: 'CheckLive',
@@ -150,6 +151,15 @@
     if (!w) return '';
     return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-upload-photo');
   }
+  function broadcastWebhookUrl() {
+    var u = String(cfg.BROADCAST_URL || '').trim();
+    if (/^https?:\/\/[^\s]+$/i.test(u) && u.indexOf('YOUR-') === -1 && u.indexOf('YOUR_') === -1) return u;
+    var w = webhookUrl();
+    if (w && /\/checklive-web\/?(\?.*)?$/i.test(w)) return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-broadcast');
+    var up = uploadWebhookUrl();
+    if (up && /\/checklive-upload-photo\/?(\?.*)?$/i.test(up)) return up.replace(/\/checklive-upload-photo\/?(\?.*)?$/i, '/checklive-broadcast');
+    return '';
+  }
   // Gửi yêu cầu dạng form (không gây preflight CORS) tới webhook n8n.
   // Trả về {ok:true,...} hoặc {ok:false, error:'network'} — không bao giờ ném lỗi ra ngoài.
   function webCall(payload) {
@@ -178,6 +188,32 @@
       console.warn('webhook error', err);
       return { ok: false, error: 'network' };
     });
+  }
+  // Gửi thông báo Telegram qua workflow riêng checklive-broadcast (tuần tự, báo lỗi rõ ràng).
+  // Trả {ok:false, error:'no_workflow'} nếu workflow chưa import/Active để còn fallback đường cũ.
+  function broadcastCall(payload) {
+    var url = broadcastWebhookUrl();
+    if (!url) return Promise.resolve({ ok: false, error: 'no_workflow' });
+    var data = Object.assign({}, payload || {});
+    if (state.token && data.token === undefined) data.token = state.token;
+    var body = new URLSearchParams();
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      if (v !== undefined && v !== null) body.set(k, String(v));
+    });
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      cache: 'no-store',
+    }).then(function (res) {
+      if (!res) return { ok: false, error: 'network' };
+      if (res.status === 404 || res.status === 405) return { ok: false, error: 'no_workflow' };
+      if (!res.ok) return { ok: false, error: 'network' };
+      return res.json().then(function (d) {
+        return (d && typeof d === 'object') ? d : { ok: false, error: 'network' };
+      }).catch(function () { return { ok: false, error: 'network' }; });
+    }).catch(function () { return { ok: false, error: 'network' }; });
   }
   function oneSignalConfigured() {
     var id = String(cfg.ONESIGNAL_APP_ID || '').trim();
@@ -2966,6 +3002,8 @@
     if (e === 'too_many') return 'Quá 500 UID trong một lần gửi — hãy chia thành nhiều lần.';
     if (e === 'url') return 'Link không hợp lệ.';
     if (e === 'photo_url') return (res && res.message) ? String(res.message) : 'Link ảnh phải là địa chỉ http:// hoặc https:// công khai.';
+    if (e === 'telegram') return (res && res.message) ? String(res.message) : 'Telegram chưa nhận được tin — kiểm tra bot token và thử lại.';
+    if (e === 'network') return 'Không kết nối được tới máy chủ gửi thông báo. Kiểm tra mạng rồi thử lại.';
     if (e === 'action') return 'Thao tác chưa được hỗ trợ.';
     return (res && res.message) ? String(res.message) : 'Không thực hiện được. Kiểm tra kết nối và thử lại.';
   }
@@ -3075,8 +3113,10 @@
       added += 1;
       var item = { name: String(file.name || 'Ảnh'), preview: '', fileId: '', uploading: true, error: '' };
       state.broadcastPhotos.push(item);
+      var waitBefore = added > 1 ? 1100 : 0;
       chain = chain.then(function () {
         return new Promise(function (resolve) {
+          var startRead = function () {
           var reader = new FileReader();
           reader.onload = function () {
             var dataUrl = String(reader.result || '');
@@ -3120,6 +3160,8 @@
             resolve();
           };
           reader.readAsDataURL(file);
+          };
+          if (waitBefore > 0) setTimeout(startRead, waitBefore); else startRead();
         });
       });
     });
@@ -3159,7 +3201,7 @@
     if (photosToSend.length > 10) { toast('warn', '🖼', 'Tối đa 10 ảnh', 'Bỏ bớt ảnh để chỉ gửi tối đa 10 ảnh mỗi lần.'); return; }
     for (var pi = 0; pi < photosToSend.length; pi++) {
       var one = photosToSend[pi];
-      if (!/^https?:\/\/[^\s]+$/i.test(one) && !/^[A-Za-z0-9_\-+/=]{10,500}$/.test(one)) {
+      if (!/^https?:\/\/[^\s]+$/i.test(one) && !/^[A-Za-z0-9_\-+/=:.~]{10,600}$/.test(one)) {
         toast('warn', '🖼', 'Ảnh chưa hợp lệ', 'Có ảnh chưa tải lên được hoặc link ảnh không hợp lệ — bỏ ảnh lỗi rồi thử lại.');
         return;
       }
@@ -3167,7 +3209,13 @@
     if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photosToSend.length ? ('\nKèm ' + photosToSend.length + ' ảnh.') : ''))) return;
     var btn = document.querySelector('[data-admin-action="broadcast"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
-    webCall({ op: 'admin_broadcast', broadcast_uids: uids, message: message, photo_url: photoParam }).then(function (res) {
+    var payload = { broadcast_uids: uids, message: message, photo_url: photoParam };
+    broadcastCall(payload).then(function (res) {
+      if (res && res.error === 'no_workflow') {
+        return webCall(Object.assign({ op: 'admin_broadcast' }, payload));
+      }
+      return res;
+    }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
       if (res && res.error === 'auth') { authExpired(); return; }
       if (!res || res.ok !== true) {
@@ -3180,10 +3228,22 @@
       var invalid = Array.isArray(res.invalid) ? res.invalid : [];
       var photosSent = Number(res.photos || 0);
       var chunks = Number(res.chunks || 1);
-      if (uploadedIds.length) { clearBroadcastPhoto(); if (photoEl) photoEl.value = ''; }
-      var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (photosSent > 0 ? (' Kèm ' + photosSent + ' ảnh.') : '') + (chunks > 1 ? (' Chữ dài được chia thành ' + chunks + ' tin.') : '') + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '');
+      var failed = Array.isArray(res.failed) ? res.failed : [];
+      var failedCount = Number(res.failed_count || failed.length || 0);
+      if (sent > 0 && uploadedIds.length) { clearBroadcastPhoto(); if (photoEl) photoEl.value = ''; }
+      var failText = '';
+      if (failedCount > 0) {
+        failText = ' · ⚠️ ' + failedCount + ' UID lỗi: ' + failed.slice(0, 3).map(function (f) {
+          return String(f.uid || '') + ' (' + String(f.error || 'lỗi') + ')';
+        }).join('; ');
+      }
+      var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (photosSent > 0 ? (' Kèm ' + photosSent + ' ảnh.') : '') + (chunks > 1 ? (' Chữ dài được chia thành ' + chunks + ' tin.') : '') + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '') + failText;
       if (result) { result.hidden = false; result.textContent = txt; }
-      toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (photosSent > 0 ? (' kèm ' + photosSent + ' ảnh') : '') + (chunks > 1 ? (' · ' + chunks + ' tin chữ') : '') + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
+      if (failedCount > 0) {
+        toast('warn', '⚠️', 'Đã gửi nhưng có lỗi', 'Gửi được ' + sent + ' UID, lỗi ' + failedCount + ' UID' + (failed[0] ? (': ' + String(failed[0].error || '')) : '.'));
+      } else {
+        toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (photosSent > 0 ? (' kèm ' + photosSent + ' ảnh') : '') + (chunks > 1 ? (' · ' + chunks + ' tin chữ') : '') + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
+      }
     });
   }
   function bindAdminEvents() {

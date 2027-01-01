@@ -2004,7 +2004,7 @@ begin
       if v_p = '' then
         continue;
       end if;
-      if not (v_p ~* '^https?://[^\s]+$' or v_p ~ '^[A-Za-z0-9_\-+/=]{10,500}$') then
+      if not (v_p ~* '^https?://[^\s]+$' or v_p ~ '^[A-Za-z0-9_\-+/=:.~]{10,600}$') then
         return jsonb_build_object('ok', false, 'error', 'photo_url', 'message', 'Ảnh phải là link http(s) công khai hoặc ảnh đã tải lên Telegram.');
       end if;
       if coalesce(array_length(v_photos, 1), 0) < 10 then
