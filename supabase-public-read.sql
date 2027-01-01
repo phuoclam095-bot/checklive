@@ -2071,6 +2071,7 @@ alter table public.checklive_targets add column if not exists watch_name boolean
 alter table public.checklive_targets add column if not exists watch_avatar boolean not null default true;
 alter table public.checklive_targets add column if not exists watch_verified boolean not null default true;
 alter table public.checklive_targets add column if not exists is_verified boolean not null default false;
+alter table public.checklive_targets add column if not exists verified_checked_at double precision;
 
 -- B) Cột mã quà tặng cho bảng checklive_payments -----------------------------
 alter table public.checklive_payments add column if not exists gift_code text;
