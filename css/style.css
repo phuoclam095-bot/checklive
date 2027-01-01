@@ -1401,3 +1401,13 @@ h1 {
   .report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-gift-form { grid-template-columns: 1fr; }
 }
+
+/* Banner quảng cáo mã quà tặng trên web + trong cửa sổ thanh toán */
+.promo-banner { margin: 0 0 10px; padding: 10px 13px; border-radius: 14px; border: 1px solid rgba(250, 204, 21, .45); background: linear-gradient(135deg, rgba(250, 204, 21, .16), rgba(168, 85, 247, .14)); font-size: 13.5px; line-height: 1.45; }
+.promo-banner-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.promo-banner-text { flex: 1 1 240px; font-weight: 600; overflow-wrap: anywhere; }
+.promo-use-btn { flex: 0 0 auto; padding: 8px 13px; white-space: nowrap; }
+.promo-admin-tag { flex: 0 0 auto; font-size: 11.5px; opacity: .8; padding: 4px 9px; border-radius: 999px; border: 1px dashed rgba(148, 163, 184, .45); }
+.promo-paywall { margin: 0 0 10px; padding: 9px 11px; border-radius: 12px; border: 1px solid rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .12); font-size: 12.5px; line-height: 1.45; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.promo-paywall-text { flex: 1 1 220px; font-weight: 600; overflow-wrap: anywhere; }
+.promo-paywall .link-btn { flex: 0 0 auto; font-weight: 700; text-decoration: underline; color: inherit; }

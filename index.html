@@ -21,13 +21,13 @@
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/style.css?v=20">
+  <link rel="stylesheet" href="css/style.css?v=21">
 
   <!-- OneSignal Web SDK v16 -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <!-- Cấu hình + ứng dụng -->
   <script src="js/config.js?v=11" defer></script>
-  <script src="js/app.js?v=34" defer></script>
+  <script src="js/app.js?v=35" defer></script>
 </head>
 <body>
   <div class="orb orb-a" aria-hidden="true"></div>
@@ -84,6 +84,7 @@
         <div class="gate-icon" aria-hidden="true">💳</div>
         <h2 id="pay-title">Dùng thử miễn phí đã kết thúc</h2>
         <p id="pay-desc">Gia hạn chỉ <strong>30.000đ/tháng</strong> để tiếp tục xem, thêm nick và nhận cảnh báo. Bấm nút bên dưới để tạo mã QR VietQR — hệ thống <strong>tự cộng dồn ngày và kích hoạt ngay</strong> khi nhận đúng số tiền.</p>
+        <div id="pay-promo" class="promo-paywall" hidden></div>
         <div id="pay-terms-wrap" class="pay-terms">
           <span class="pay-terms-label">Chọn thời hạn thanh toán</span>
           <div class="pay-terms-btns" id="pay-terms" role="group" aria-label="Chọn thời hạn thanh toán">
@@ -140,6 +141,7 @@
     </section>
 
     <div id="app-content" hidden>
+    <div id="promo-banner" class="promo-banner" hidden></div>
     <div id="access-banner" class="access-banner" hidden></div>
     <div id="referral-banner" class="access-banner ref-banner" hidden></div>
     <section class="hero" aria-label="Tổng quan">

@@ -104,6 +104,7 @@
     adminGifts: null,
     adminFeedback: null,
     adminFeedbackCounts: null,
+    promoBanners: [],
   };
 
   var pollingTimer = null;
@@ -596,6 +597,63 @@
       '<button class="btn btn-tg" type="button" data-action="open-telegram">🔔 Nhận thông báo Telegram</button></div></div>';
   }
 
+  /* ------------------------------------------------------------------ banner mã quà tặng trên web */
+  function activePromo() {
+    var arr = Array.isArray(state.promoBanners) ? state.promoBanners : [];
+    return arr.length ? arr[0] : null;
+  }
+  function loadPromoBanner() {
+    if (!isConfigured() || !isLoggedIn()) return Promise.resolve();
+    return webCall({ op: 'banner' }).then(function (res) {
+      if (res && res.ok === true && Array.isArray(res.banners)) {
+        state.promoBanners = res.banners;
+      } else if (res && res.error === 'auth') {
+        return;
+      }
+      renderPromoBanner();
+    }).catch(function () { /* bỏ qua lỗi mạng — banner không bắt buộc */ });
+  }
+  function renderPromoBanner() {
+    var p = activePromo();
+    var isAdmin = !!(state.access && state.access.reason === 'admin');
+    var show = !!(p && isLoggedIn() && !state.setup && !state.locked);
+    var el = $('#promo-banner');
+    if (el) {
+      if (!show) { el.hidden = true; el.innerHTML = ''; }
+      else {
+        el.hidden = false;
+        el.innerHTML = '<div class="promo-banner-row"><div class="promo-banner-text">' + esc(String(p.text || '')) + '</div>' +
+          (isAdmin
+            ? '<span class="promo-admin-tag">📢 Đang hiện banner trên web</span>'
+            : '<button class="btn btn-primary promo-use-btn" type="button" data-action="use-promo-code" data-code="' + esc(String(p.code || '')) + '">🎁 Dùng mã ngay</button>') +
+          '</div>';
+      }
+    }
+    var pe = $('#pay-promo');
+    if (pe) {
+      if (!show) { pe.hidden = true; pe.innerHTML = ''; }
+      else {
+        pe.hidden = false;
+        pe.innerHTML = '<span class="promo-paywall-text">' + esc(String(p.text || '')) + '</span>' +
+          (isAdmin ? '' : '<button class="link-btn" type="button" data-action="use-promo-code" data-code="' + esc(String(p.code || '')) + '">Áp dụng mã ' + esc(String(p.code || '')) + '</button>');
+      }
+    }
+  }
+  function usePromoCode(code) {
+    var c = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    if (!c) return;
+    var pw = $('#paywall');
+    var paywallOpen = !!(state.paywall && pw && !pw.hidden);
+    if (paywallOpen) {
+      var g = $('#pay-gift-code');
+      if (g) g.value = c;
+      if (state.paymentStarting) { renderPaywallCopy(); return; }
+      applyGiftCode();
+    } else {
+      openPayment(c);
+    }
+  }
+
   function renderAccessBanner() {
     var el = $('#access-banner');
     if (!el) return;
@@ -660,6 +718,7 @@
 
   /* ------------------------------------------------------------------ render main */
   function render() {
+    renderPromoBanner();
     renderAccessBanner();
     renderReferralBanner();
     updateBulkButtons();
@@ -814,6 +873,7 @@
     state.payment = null;
     state.paymentStarting = false;
     state.access = null;
+    state.promoBanners = [];
     state.telegramNotify = true;
     state.tgPrefBusy = false;
     state.loaded = false;
@@ -1099,7 +1159,16 @@
       }
       state.giftQuote = res;
       setGiftHint('🎁 Đã áp dụng mã ' + String(res.code || code) + ': giảm ' + fmtVnd(res.discount_amount || 0) + ' — còn ' + fmtVnd(res.final_amount || 0) + (res.note ? (' · ' + String(res.note)) : ''), 'ok');
-      renderPaywallCopy();
+      if (state.payment) {
+        // Đã có QR cũ → tạo lại mã QR đúng số tiền đã giảm
+        stopPayPolling();
+        state.payment = null;
+        renderPaywallCopy();
+        renderPaymentState();
+        startPaywall();
+      } else {
+        renderPaywallCopy();
+      }
     });
   }
   function renderPaywallPayment(pay) {
@@ -1395,7 +1464,7 @@
     applyUidUi();
     scheduleRender();
   }
-  function openPayment() {
+  function openPayment(prefillGift) {
     if (!isLoggedIn()) return;
     if (state.access && state.access.reason === 'admin') return;
     if (state.paywall) return;
@@ -1405,6 +1474,11 @@
       days: Number((state.access && state.access.days) || state.payDays || 30),
     };
     showPaywall(info, { blocked: false });
+    if (typeof prefillGift === 'string' && prefillGift.trim()) {
+      var gEl = $('#pay-gift-code');
+      if (gEl) gEl.value = prefillGift.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+      setGiftHint('Đang áp dụng mã ' + currentGiftCode() + '…', '');
+    }
     // Khách vừa bấm nút Thanh toán → tạo mã QR ngay; còn màn hình hết hạn tự hiện thì phải bấm nút mới tạo.
     startPaywall();
   }
@@ -1423,7 +1497,7 @@
     return webCall({ op: 'member' }).then(function (res) {
       if (res && res.error === 'auth') { authExpired(); return; }
       if (res && res.error === 'locked') { showLocked(res); return; }
-      if (res && res.error === 'payment_required') { showPaywall(res); return; }
+      if (res && res.error === 'payment_required') { showPaywall(res); loadPromoBanner(); return; }
       if (res && res.ok === true) {
         state.locked = null;
         state.access = res;
@@ -1436,6 +1510,7 @@
           state.paymentStarting = false;
         }
         applyUidUi();
+        loadPromoBanner();
         fetchTargets();
         return;
       }
@@ -2642,6 +2717,43 @@
     var val = Number(g && g.value || 0);
     return (g && g.discount_type === 'percent') ? ('Giảm ' + val + '%') : ('Giảm ' + fmtVnd(val));
   }
+  function giftPromoText(g) {
+    var code = String(g && g.code || '').toUpperCase();
+    var val = Number(g && g.value || 0);
+    var disc = (g && g.discount_type === 'percent') ? (val + '%') : fmtVnd(val);
+    var lines = [];
+    lines.push('🎁 CheckLive — Mã quà tặng ' + code);
+    lines.push('Giảm ngay ' + disc + ' khi thanh toán VietQR trên CheckLive.');
+    if (g && g.note) lines.push('📝 ' + String(g.note));
+    if (g && g.expires_at) lines.push('⏳ Hạn dùng: ' + fmtAbs(g.expires_at));
+    if (g && g.max_uses != null) lines.push('🔢 Số lượt có hạn — nhanh tay dùng ngay!');
+    lines.push('👉 Nhập mã ở mục “Mã quà tặng” trong cửa sổ Thanh toán / Gia hạn.');
+    lines.push('🌐 https://checklive.online/');
+    return lines.join('\n');
+  }
+  function giftBannerText(g) {
+    var code = String(g && g.code || '').toUpperCase();
+    var val = Number(g && g.value || 0);
+    var disc = (g && g.discount_type === 'percent') ? (val + '%') : fmtVnd(val);
+    var txt = '🎁 Mã quà tặng ' + code + ': giảm ' + disc + ' khi thanh toán VietQR';
+    if (g && g.expires_at) txt += ' · hạn ' + fmtAbs(g.expires_at);
+    if (g && g.note) txt += ' · ' + String(g.note);
+    txt += ' — nhập mã ngay trong cửa sổ Thanh toán / Gia hạn!';
+    return txt.slice(0, 300);
+  }
+  function adminGiftBannerAction(code, enabled, text) {
+    if (!isLoggedIn()) { authExpired(); return; }
+    webCall({ op: 'admin_gift_banner', gift_code: code, gift_active: enabled ? '1' : '0', gift_note: text || '' }).then(function (res) {
+      if (res && res.error === 'auth') { authExpired(); return; }
+      if (!res || res.ok !== true) {
+        toast('warn', '⚠️', 'Chưa cập nhật banner web', adminActionError(res));
+        return;
+      }
+      toast('live', '📢', enabled ? ('Đã bật banner mã ' + code + ' trên web') : ('Đã tắt banner mã ' + code), enabled ? 'Khách đăng nhập sẽ thấy banner ở đầu trang và trong cửa sổ thanh toán.' : '');
+      reloadAdminData();
+      loadPromoBanner();
+    });
+  }
   function renderAdminExtras() {
     var gh = $('#admin-gifts-section');
     if (gh) {
@@ -2667,7 +2779,11 @@
               var used = Number(g.used_count || 0), pending = Number(g.pending_count || 0);
               var maxU = g.max_uses == null ? '∞' : String(Number(g.max_uses));
               var st = g.expired ? '⏳ Hết hạn' : (g.active ? '✅ Đang bật' : '⏸ Đã tắt');
+              if (g.banner_enabled) st += ' · 📢 Banner web';
               return '<tr><td><strong>' + esc(code) + '</strong></td><td>' + esc(giftLabelText(g)) + '</td><td>' + esc(String(used)) + ' / ' + esc(maxU) + (pending ? (' (+' + esc(String(pending)) + ' chờ)') : '') + '</td><td>' + esc(g.expires_at ? fmtAbs(g.expires_at) : 'Không') + '</td><td>' + esc(st) + '</td><td>' + esc(String(g.note || '')) + '</td><td>' +
+                '<button class="link-btn" type="button" data-admin-action="gift-promo-copy" data-code="' + esc(code) + '" title="Sao chép tin nhắn quảng cáo mã để gửi khách">📋 Lấy tin nhắn</button> · ' +
+                '<button class="link-btn" type="button" data-admin-action="gift-promo-tele" data-code="' + esc(code) + '" title="Điền tin nhắn vào mục Gửi thông báo Telegram bên dưới">📣 Gửi Telegram</button> · ' +
+                '<button class="link-btn" type="button" data-admin-action="gift-banner" data-code="' + esc(code) + '" data-enabled="' + (g.banner_enabled ? '0' : '1') + '">' + (g.banner_enabled ? '🛑 Tắt banner web' : '📢 Bật banner web') + '</button> · ' +
                 '<button class="link-btn" type="button" data-admin-action="gift-toggle" data-code="' + esc(code) + '" data-active="' + (g.active ? '1' : '0') + '">' + (g.active ? '⏸ Tắt' : '▶️ Bật') + '</button> · ' +
                 '<button class="link-btn admin-del-link" type="button" data-admin-action="gift-delete" data-code="' + esc(code) + '">🗑 Xoá</button></td></tr>';
             }).join('') + '</tbody></table></div>';
@@ -2902,6 +3018,37 @@
         if (window.confirm('Xoá link này khỏi danh sách theo dõi của người dùng?\n' + url)) adminUserAction('delete_target', uid, 30, url);
         return;
       }
+      if (action === 'gift-promo-copy' || action === 'gift-promo-tele') {
+        var gcodeP = String(b.getAttribute('data-code') || '');
+        var giftP = null;
+        (state.adminGifts || []).forEach(function (g) { if (String(g.code) === gcodeP) giftP = g; });
+        if (!giftP) return;
+        var promo = giftPromoText(giftP);
+        if (action === 'gift-promo-copy') {
+          copyText(promo).then(function (ok) {
+            if (ok) toast('live', '📋', 'Đã sao chép tin nhắn quà tặng', 'Dán vào Telegram để gửi khách — mã ' + gcodeP + '.');
+            else toast('warn', '⚠️', 'Không sao chép được', 'Hãy chọn và sao chép nội dung trong ô Gửi thông báo Telegram.');
+          });
+        } else {
+          var msgBox = $('#admin-broadcast-msg');
+          if (msgBox) msgBox.value = promo;
+          var bsec = document.querySelector('.admin-broadcast');
+          if (bsec && bsec.scrollIntoView) bsec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (msgBox) { try { msgBox.focus(); } catch (e) { /* ignore */ } }
+          toast('live', '📣', 'Đã điền tin nhắn vào mục Gửi thông báo Telegram', 'Chọn UID người nhận bên dưới rồi bấm Gửi thông báo Telegram.');
+        }
+        return;
+      }
+      if (action === 'gift-banner') {
+        var gcodeB = String(b.getAttribute('data-code') || '');
+        var enableB = b.getAttribute('data-enabled') === '1';
+        var giftB = null;
+        (state.adminGifts || []).forEach(function (g) { if (String(g.code) === gcodeB) giftB = g; });
+        if (!gcodeB) return;
+        if (!enableB && !window.confirm('Tắt banner mã ' + gcodeB + ' trên web?')) return;
+        adminGiftBannerAction(gcodeB, enableB, enableB && giftB ? giftBannerText(giftB) : '');
+        return;
+      }
       if (action === 'gift-create') {
         var codeEl = $('#admin-gift-code'), typeEl = $('#admin-gift-type'), valEl = $('#admin-gift-value'), maxEl = $('#admin-gift-max'), expEl = $('#admin-gift-expires'), noteEl = $('#admin-gift-note');
         var gcode = codeEl ? String(codeEl.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') : '';
@@ -3134,6 +3281,7 @@
       else if (act === 'open-add') openAddModal();
       else if (act === 'open-telegram') openTelegramModal();
       else if (act === 'open-pay') openPayment();
+      else if (act === 'use-promo-code') usePromoCode(b.getAttribute('data-code') || '');
       else if (act === 'open-support') openSupportModal();
       else if (act === 'copy-ref') {
         var refCode = String(b.getAttribute('data-code') || '');
