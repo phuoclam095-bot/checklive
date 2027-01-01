@@ -305,4 +305,4 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
 - Web: cửa sổ 💬 Hỗ trợ có thêm **📨 Gửi góp ý** và **⚠️ Báo lỗi trạng thái nick** (chọn nick từ danh sách); mỗi thẻ nick có nút **⚠️ Báo lỗi** điền sẵn nick. Admin xem và đánh dấu đã xem / đã xử lý / xóa trong cửa sổ Quản trị (`op=feedback_submit`, `op=admin_feedback`).
 
 ### 8) Workflow n8n cần import lại
-`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=33`, `css/style.css?v=20`.
+`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=34`, `css/style.css?v=20`.
