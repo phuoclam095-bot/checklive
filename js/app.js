@@ -2862,12 +2862,12 @@
         }
         return '<div class="admin-user">' + head + controls + body + '</div>';
       }).join('');
-      // Chọn nhiều UID đã từng sử dụng để gửi thông báo
-      var selectUsers = users.filter(function (u) { return !!String(u.telegram_uid || '').trim(); });
-      html += '<div class="admin-broadcast-pick"><span class="form-hint">Chọn nhanh UID đã từng sử dụng:</span>' +
+      // Chọn nhiều UID khách đã từng sử dụng để gửi thông báo (không gồm admin — tránh gửi kèm ngoài ý muốn)
+      var selectUsers = users.filter(function (u) { return !!String(u.telegram_uid || '').trim() && !u.is_admin; });
+      html += '<div class="admin-broadcast-pick"><span class="form-hint">Chọn nhanh UID khách đã từng sử dụng (không gồm UID admin):</span>' +
         '<div class="admin-broadcast-list">' + selectUsers.map(function (u) {
           var tu = String(u.telegram_uid || '').trim();
-          return '<label class="check-row"><input type="checkbox" class="admin-broadcast-uid" value="' + esc(tu) + '"><span>' + esc(u.name || '(chưa có tên)') + ' · <b>' + esc(tu) + '</b></span></label>';
+          return '<label class="check-row"><input type="checkbox" class="admin-broadcast-uid" value="' + esc(tu) + '" autocomplete="off"><span>' + esc(u.name || '(chưa có tên)') + ' · <b>' + esc(tu) + '</b></span></label>';
         }).join('') + '</div>' +
         '<div class="form-actions"><button class="btn" type="button" id="admin-broadcast-all">✅ Chọn tất cả UID</button>' +
         '<button class="btn" type="button" id="admin-broadcast-none">⬜ Bỏ chọn</button></div></div>';
@@ -2876,7 +2876,7 @@
     // Gửi thông báo Telegram hàng loạt
     html += '<div class="admin-section admin-broadcast"><h4>📣 Gửi thông báo Telegram cho nhiều UID</h4>' +
       '<label class="field"><span>UID Telegram (dán nhiều UID cách nhau dấu phẩy, khoảng trắng hoặc xuống dòng — tối đa 500 UID)</span>' +
-      '<textarea id="admin-broadcast-uids" rows="2" maxlength="12000" spellcheck="false" placeholder="Ví dụ: 5605127948, 5947873490"></textarea></label>' +
+      '<textarea id="admin-broadcast-uids" rows="2" maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Ví dụ: 5605127948, 1234567890"></textarea></label>' +
       '<label class="field"><span>Nội dung thông báo (hỗ trợ Markdown: **đậm**, `mã`, [chữ](link), ~~gạch~~ — chữ dài tự chia thành nhiều tin)</span>' +
       '<textarea id="admin-broadcast-msg" rows="6" maxlength="12000" placeholder="Nhập nội dung cần gửi tới Telegram của khách…"></textarea></label>' +
       '<label class="field"><span>Chọn ảnh từ máy / điện thoại (không bắt buộc — tối đa 10 ảnh, mỗi ảnh ≤ 5MB, tải trực tiếp lên Telegram)</span>' +
@@ -2884,22 +2884,22 @@
       '<div id="admin-broadcast-photo-preview" class="broadcast-photo-preview" hidden></div>' +
       '<label class="field"><span>Hoặc dán link ảnh công khai (nếu không chọn ảnh từ máy)</span>' +
       '<input id="admin-broadcast-photo" type="url" maxlength="500" placeholder="Ví dụ: https://checklive.online/og-pr.png" autocomplete="off" spellcheck="false"></label>' +
-      '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên — mục này chỉ gửi Telegram, không gửi thông báo ứng dụng. Nội dung hỗ trợ Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~). Chữ dài được tự chia thành nhiều tin (khoảng 2.800 ký tự mỗi tin). Chọn nhiều ảnh sẽ gửi thành album (tối đa 10 ảnh); nếu chữ ngắn ≤ 1024 ký tự sẽ làm chú thích ảnh, chữ dài hơn sẽ gửi ảnh/album rồi gửi tiếp các phần chữ. UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
+      '<p class="form-hint">Tin chỉ được gửi qua bot Telegram tới đúng các UID đã chọn/dán (không tự gửi kèm admin) — mục này chỉ gửi Telegram, không gửi thông báo ứng dụng. Nội dung hỗ trợ Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~). Chữ dài được tự chia thành nhiều tin (khoảng 2.800 ký tự mỗi tin). Chọn nhiều ảnh sẽ gửi thành album (tối đa 10 ảnh); nếu chữ ngắn ≤ 1024 ký tự sẽ làm chú thích ảnh, chữ dài hơn sẽ gửi ảnh/album rồi gửi tiếp các phần chữ. UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
       '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="broadcast">📨 Gửi thông báo Telegram</button></div>' +
       '<p class="form-hint" id="admin-broadcast-result" hidden></p></div>';
-    // Gửi thông báo ứng dụng (OneSignal) — tách riêng khỏi Telegram
-    var appPick = users.filter(function (u) { return !!String(u.telegram_uid || '').trim(); });
+    // Gửi thông báo ứng dụng (OneSignal) — tách riêng khỏi Telegram; không gồm UID admin trong danh sách chọn nhanh
+    var appPick = users.filter(function (u) { return !!String(u.telegram_uid || '').trim() && !u.is_admin; });
     html += '<div class="admin-section admin-app-push"><h4>🔔 Gửi thông báo ứng dụng (OneSignal)</h4>' +
       '<p class="form-hint">Mục này chỉ gửi thông báo ứng dụng tới thiết bị đã bật thông báo trên CheckLive — không gửi qua Telegram. Thiết bị phải đăng nhập đúng UID Telegram và đã bấm “🔔 Nhận thông báo trên ứng dụng”.</p>' +
       '<div class="admin-broadcast-pick"><span class="form-hint"><b>UID đã đăng ký nhận thông báo trên OneSignal</b> (theo external_id — chỉ các UID này mới có thiết bị nhận):</span>' +
       '<div class="form-actions"><button class="btn" type="button" data-admin-action="app-subs-refresh">🔄 Tải lại danh sách</button></div>' +
       '<div id="admin-app-subs"><p class="form-hint">Đang tải danh sách UID đã đăng ký thông báo…</p></div></div>' +
       '<label class="field"><span>UID Telegram nhận thông báo ứng dụng (dán nhiều UID cách nhau dấu phẩy, khoảng trắng hoặc xuống dòng — tối đa 500 UID)</span>' +
-      '<textarea id="admin-app-uids" rows="2" maxlength="12000" spellcheck="false" placeholder="Ví dụ: 5605127948, 5947873490"></textarea></label>' +
-      (appPick.length ? '<div class="admin-broadcast-pick"><span class="form-hint">Chọn nhanh UID đã từng sử dụng:</span>' +
+      '<textarea id="admin-app-uids" rows="2" maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Ví dụ: 5605127948, 1234567890"></textarea></label>' +
+      (appPick.length ? '<div class="admin-broadcast-pick"><span class="form-hint">Chọn nhanh UID khách đã từng sử dụng (không gồm UID admin):</span>' +
         '<div class="admin-broadcast-list">' + appPick.map(function (u) {
           var au = String(u.telegram_uid || '').trim();
-          return '<label class="check-row"><input type="checkbox" class="admin-app-uid" value="' + esc(au) + '"><span>' + esc(u.name || '(chưa có tên)') + ' · <b>' + esc(au) + '</b></span></label>';
+          return '<label class="check-row"><input type="checkbox" class="admin-app-uid" value="' + esc(au) + '" autocomplete="off"><span>' + esc(u.name || '(chưa có tên)') + ' · <b>' + esc(au) + '</b></span></label>';
         }).join('') + '</div>' +
         '<div class="form-actions"><button class="btn" type="button" id="admin-app-all">✅ Chọn tất cả UID</button>' +
         '<button class="btn" type="button" id="admin-app-none">⬜ Bỏ chọn</button></div></div>' : '') +
@@ -2909,7 +2909,7 @@
       '<textarea id="admin-app-msg" rows="4" maxlength="4000" placeholder="Nhập nội dung hiển thị trên thiết bị…"></textarea></label>' +
       '<label class="field"><span>Link ảnh công khai (không bắt buộc — chỉ nhận link http(s) công khai, không dùng ảnh tải lên Telegram)</span>' +
       '<input id="admin-app-photo" type="url" maxlength="500" placeholder="Ví dụ: https://checklive.online/og-pr.png" autocomplete="off" spellcheck="false"></label>' +
-      '<p class="form-hint">Thông báo được gửi trực tiếp qua OneSignal tới các thiết bị đã bật thông báo ứng dụng của đúng UID. Nếu UID chưa bật thông báo, OneSignal báo chưa có thiết bị nhận. Nút “Gửi thử thông báo ứng dụng” chỉ gửi tới UID admin để kiểm tra thiết bị.</p>' +
+      '<p class="form-hint">Thông báo chỉ được gửi trực tiếp qua OneSignal tới các thiết bị đã bật thông báo ứng dụng của đúng các UID đã chọn/dán (không tự gửi kèm admin). Nếu UID chưa bật thông báo, OneSignal báo chưa có thiết bị nhận. Nút “Gửi thử thông báo ứng dụng” chỉ gửi tới UID admin để kiểm tra thiết bị.</p>' +
       '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="app-broadcast">🔔 Gửi thông báo ứng dụng</button>' +
       '<button class="btn" type="button" data-admin-action="app-test">🔔 Gửi thử thông báo ứng dụng</button></div>' +
       '<p class="form-hint" id="admin-app-result" hidden></p></div>';
@@ -3332,6 +3332,36 @@
       }
     });
   }
+  function parseBroadcastUids(parts) {
+    var seen = {};
+    var list = [];
+    (parts || []).forEach(function (part) {
+      String(part || '').split(/[\s,;|]+/).forEach(function (tok) {
+        var one = String(tok || '').trim();
+        if (!one || seen[one]) return;
+        seen[one] = true;
+        list.push(one);
+      });
+    });
+    return list;
+  }
+  function uidPreview(list) {
+    var arr = Array.isArray(list) ? list : [];
+    return arr.slice(0, 8).join(', ') + (arr.length > 8 ? '…' : '');
+  }
+  function clearUidPicks(inputSel, checkSel) {
+    var ta = $(inputSel);
+    if (ta) ta.value = '';
+    Array.prototype.forEach.call(document.querySelectorAll(checkSel), function (cb) { cb.checked = false; });
+  }
+  function adminOwnUid() {
+    var d = state.adminStats || {};
+    var users = Array.isArray(d.users) ? d.users : [];
+    for (var i = 0; i < users.length; i++) {
+      if (users[i] && users[i].is_admin) return String(users[i].telegram_uid || '').trim();
+    }
+    return '';
+  }
   function adminBroadcast() {
     if (!isLoggedIn()) { authExpired(); return; }
     var ta = $('#admin-broadcast-uids');
@@ -3341,7 +3371,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('.admin-broadcast-uid:checked'), function (cb) {
       if (cb && cb.value) parts.push(String(cb.value));
     });
-    var uids = parts.join('\n');
+    var uidList = parseBroadcastUids(parts);
+    var uids = uidList.join('\n');
     var message = msgEl ? String(msgEl.value || '').trim() : '';
     var photoEl = $('#admin-broadcast-photo');
     var photoUrl = photoEl ? String(photoEl.value || '').trim() : '';
@@ -3384,7 +3415,7 @@
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
     if (result) {
       result.hidden = false;
-      result.textContent = '⏳ Đang gửi thông báo Telegram tới ' + uids.split(/[\s,;|]+/).filter(Boolean).length + ' UID' + (photosToSend.length ? (' kèm ' + photosToSend.length + ' ảnh') : '') + '…';
+      result.textContent = '⏳ Đang gửi thông báo Telegram tới ' + uidList.length + ' UID' + (uidList.length ? (' (' + uidPreview(uidList) + ')') : '') + (photosToSend.length ? (' kèm ' + photosToSend.length + ' ảnh') : '') + '…';
     }
     var payload = { broadcast_uids: uids, message: message, photo_url: photoParam };
     broadcastCall(payload).then(function (res) {
@@ -3411,6 +3442,7 @@
       var failed = Array.isArray(res.failed) ? res.failed : [];
       var failedCount = Number(res.failed_count || failed.length || 0);
       if (sent > 0 && uploadedIds.length) { clearBroadcastPhoto(); if (photoEl) photoEl.value = ''; }
+      if (failedCount === 0) clearUidPicks('#admin-broadcast-uids', '.admin-broadcast-uid');
       var failText = '';
       if (failedCount > 0) {
         failText = ' · ⚠️ ' + failedCount + ' UID lỗi: ' + failed.slice(0, 3).map(function (f) {
@@ -3443,12 +3475,16 @@
       box.innerHTML = '<p class="form-hint">Chưa tải danh sách UID đã đăng ký thông báo.</p>';
       return;
     }
-    var list = Array.isArray(data.uids) ? data.uids : [];
+    var allList = Array.isArray(data.uids) ? data.uids : [];
+    var ownUid = adminOwnUid();
+    var list = allList.filter(function (u) { return String((u && u.uid) || '').trim() !== ownUid; });
     if (!list.length) {
-      box.innerHTML = '<p class="form-hint">OneSignal chưa có UID nào đăng ký nhận thông báo ứng dụng. Hãy đăng nhập web bằng Telegram → bấm 🔔 Nhận thông báo trên ứng dụng → Cho phép.</p>';
+      box.innerHTML = '<p class="form-hint">OneSignal chưa có UID khách nào đăng ký nhận thông báo ứng dụng. Hãy đăng nhập web bằng Telegram → bấm 🔔 Nhận thông báo trên ứng dụng → Cho phép.</p>';
       return;
     }
+    var hiddenAdmin = allList.length - list.length;
     var html = '<p class="form-hint">Tìm thấy <b>' + esc(String(list.length)) + '</b> UID có thiết bị đăng ký thông báo · tổng <b>' + esc(String(Number(data.devices || 0))) + '</b> thiết bị · OneSignal báo tổng <b>' + esc(String(Number(data.total_count || 0))) + '</b> subscription' + (Number(data.total_count || 0) > Number(data.devices || 0) ? ' (chỉ hiển thị tối đa 300 thiết bị đầu tiên)' : '') + '.</p>';
+    if (hiddenAdmin > 0) html += '<p class="form-hint">Đã ẩn UID admin khỏi danh sách chọn — dùng nút “Gửi thử thông báo ứng dụng” để gửi riêng cho admin.</p>';
     html += '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Chọn</th><th>UID Telegram</th><th>Thiết bị bật</th><th>Tổng thiết bị</th><th>Loại</th><th>Hoạt động gần nhất</th></tr></thead><tbody>' +
       list.map(function (u) {
         var uid = String(u.uid || '');
@@ -3456,7 +3492,7 @@
         var devices = Number(u.devices || 0);
         var last = Number(u.last_active || 0);
         var types = Array.isArray(u.types) ? u.types.join(', ') : '';
-        return '<tr><td><input type="checkbox" class="admin-app-uid" value="' + esc(uid) + '" aria-label="Chọn UID ' + esc(uid) + '"></td>' +
+        return '<tr><td><input type="checkbox" class="admin-app-uid" value="' + esc(uid) + '" autocomplete="off" aria-label="Chọn UID ' + esc(uid) + '"></td>' +
           '<td><b>' + esc(uid) + '</b></td>' +
           '<td>' + (enabled > 0 ? ('✅ ' + esc(String(enabled))) : '⚠️ 0') + '</td>' +
           '<td>' + esc(String(devices)) + '</td>' +
@@ -3496,7 +3532,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('.admin-app-uid:checked'), function (cb) {
       if (cb && cb.value) parts.push(String(cb.value));
     });
-    var uids = parts.join('\n');
+    var uidList = parseBroadcastUids(parts);
+    var uids = uidList.join('\n');
     var message = msgEl ? String(msgEl.value || '').trim() : '';
     var title = titleEl ? String(titleEl.value || '').trim() : '';
     var photo = photoEl ? String(photoEl.value || '').trim() : '';
@@ -3506,12 +3543,13 @@
     if (!message) { if (result) { result.hidden = false; result.textContent = '❌ Chưa nhập nội dung thông báo ứng dụng.'; } toast('warn', '🔔', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo ứng dụng cần gửi.'); if (msgEl) msgEl.focus(); return; }
     if (photo && !/^https?:\/\/[^\s]+$/i.test(photo)) { if (result) { result.hidden = false; result.textContent = '❌ Link ảnh phải là link http(s) công khai.'; } toast('warn', '🖼', 'Link ảnh chưa hợp lệ', 'Ảnh thông báo ứng dụng phải là link http(s) công khai.'); return; }
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
-    if (result) { result.hidden = false; result.textContent = '⏳ Đang gửi thông báo ứng dụng tới ' + uids.split(/[\s,;|]+/).filter(Boolean).length + ' UID…'; }
+    if (result) { result.hidden = false; result.textContent = '⏳ Đang gửi thông báo ứng dụng tới ' + uidList.length + ' UID' + (uidList.length ? (' (' + uidPreview(uidList) + ')') : '') + '…'; }
     appPushCall({ mode: 'broadcast', broadcast_uids: uids, message: message, title: title, photo_url: photo }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = '🔔 Gửi thông báo ứng dụng'; }
       if (res && res.error === 'auth') { authExpired(); return; }
       if (res && res.ok === true) {
         var n = Number(res.recipients || 0);
+        if (n > 0) clearUidPicks('#admin-app-uids', '.admin-app-uid');
         var txt = n > 0
           ? ('✅ Đã gửi thông báo ứng dụng tới ' + n + ' thiết bị.')
           : '⚠️ OneSignal đã nhận nhưng chưa có thiết bị nào của UID đã chọn bật thông báo ứng dụng.';

@@ -3,31 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CheckLive — Theo dõi nick Facebook LIVE / DIE</title>
-  <meta name="description" content="Bảng theo dõi trạng thái LIVE / DIE của các nick Facebook, tự động cập nhật và thông báo khi nick đổi trạng thái.">
+  <title>CheckLive — Theo dõi nick Facebook, Instagram, TikTok LIVE / DIE tự động</title>
+  <meta name="description" content="Theo dõi trạng thái LIVE / DIE của nick Facebook, Instagram, TikTok tự động và nhận cảnh báo tức thì qua Telegram hoặc ứng dụng khi nick đổi trạng thái. Dùng thử miễn phí.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="theme-color" content="#0b1220">
   <meta name="color-scheme" content="dark light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CheckLive">
-  <meta property="og:title" content="CheckLive — Theo dõi nick Facebook LIVE / DIE">
-  <meta property="og:description" content="Trạng thái LIVE / DIE tự động cập nhật, kèm thông báo khi nick đổi trạng thái.">
+  <link rel="canonical" href="https://checklive.online/">
+  <meta property="og:title" content="CheckLive — Theo dõi nick Facebook, Instagram, TikTok LIVE / DIE tự động">
+  <meta property="og:description" content="Trạng thái LIVE / DIE tự động cập nhật, kèm cảnh báo tức thì qua Telegram và ứng dụng khi nick đổi trạng thái.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="icons/icon-512.png">
+  <meta property="og:url" content="https://checklive.online/">
+  <meta property="og:site_name" content="CheckLive">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:image" content="https://checklive.online/icons/icon-512.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CheckLive — Theo dõi nick Facebook, Instagram, TikTok LIVE / DIE tự động">
+  <meta name="twitter:description" content="Theo dõi nick Facebook, Instagram, TikTok tự động, cảnh báo LIVE / DIE tức thì qua Telegram và ứng dụng.">
+  <meta name="twitter:image" content="https://checklive.online/icons/icon-512.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://checklive.online/#website",
+        "url": "https://checklive.online/",
+        "name": "CheckLive",
+        "description": "Theo dõi trạng thái nick Facebook, Instagram, TikTok LIVE / DIE tự động và nhận cảnh báo tức thì.",
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://checklive.online/#app",
+        "name": "CheckLive",
+        "url": "https://checklive.online/",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "vi-VN",
+        "description": "Công cụ theo dõi trạng thái nick Facebook, Instagram, TikTok tự động, cảnh báo LIVE / DIE qua Telegram và ứng dụng.",
+        "featureList": [
+          "Theo dõi nick Facebook, Instagram, TikTok",
+          "Cảnh báo LIVE / DIE tức thì qua Telegram",
+          "Thông báo trên ứng dụng",
+          "Quản lý nhiều nick, ghi chú và lịch sử chuyển trạng thái"
+        ]
+      }
+    ]
+  }
+  </script>
 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://cdn.onesignal.com" crossorigin>
   <link rel="stylesheet" href="css/style.css?v=28">
 
   <!-- OneSignal Web SDK v16 -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <!-- Cấu hình + ứng dụng -->
   <script src="js/config.js?v=15" defer></script>
-  <script src="js/app.js?v=54" defer></script>
+  <script src="js/app.js?v=55" defer></script>
 </head>
 <body>
   <div class="orb orb-a" aria-hidden="true"></div>
