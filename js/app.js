@@ -3448,34 +3448,67 @@
         }
       }
       if (btn) { btn.textContent = '⏳ Đang gửi…'; }
-      if (result) {
-        result.hidden = false;
-        result.textContent = '⏳ Đang gửi thông báo Telegram tới ' + uidList.length + ' UID' + (uidList.length ? (' (' + uidPreview(uidList) + ')') : '') + (photosToSend.length ? (' kèm ' + photosToSend.length + ' ảnh') : '') + '…';
-      }
-      var payload = { broadcast_uids: uids, message: message, photo_url: photoParam };
-      broadcastCall(payload).then(function (res) {
-        if (res && res.error === 'no_workflow') {
-          return webCall(Object.assign({ op: 'admin_broadcast' }, payload));
+      // Chia danh sách UID thành nhiều đợt nhỏ để mỗi lần gọi webhook không bị quá thời gian chờ
+      // (workflow gửi tuần tự cách nhau ~1,1 giây/UID; dán 100 UID một lần sẽ vượt giới hạn máy chủ).
+      var chunksGuess = Math.max(1, Math.ceil(message.length / 2000));
+      var tasksPerUid = chunksGuess + (photosToSend.length ? 1 : 0);
+      var maxTasksPerBatch = 30;
+      var batchSize = Math.max(1, Math.min(50, Math.floor(maxTasksPerBatch / tasksPerUid)));
+      var batches = [];
+      for (var bi = 0; bi < uidList.length; bi += batchSize) batches.push(uidList.slice(bi, bi + batchSize));
+      if (!batches.length) batches.push([]);
+      var agg = { sent: 0, invalid: [], failed: [], failed_count: 0, photos: photosToSend.length, chunks: 0 };
+      var seenInvalid = {};
+      var batchNo = 0;
+      var addInvalid = function (list) {
+        (list || []).forEach(function (x) { var k = String(x); if (!seenInvalid[k]) { seenInvalid[k] = true; agg.invalid.push(x); } });
+      };
+      var sendNextBatch = function () {
+        if (batchNo >= batches.length) return Promise.resolve();
+        var batch = batches[batchNo];
+        batchNo += 1;
+        if (result) {
+          result.hidden = false;
+          result.textContent = '⏳ Đang gửi thông báo Telegram tới ' + uidList.length + ' UID' + (photosToSend.length ? (' kèm ' + photosToSend.length + ' ảnh') : '') + ' — đợt ' + batchNo + '/' + batches.length + ' (' + batch.length + ' UID' + (batch.length ? ': ' + uidPreview(batch) : '') + ')…';
         }
-        return res;
-      }).then(function (res) {
-        if (res && res.error === 'auth') {
-          if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
-          authExpired(); return;
-        }
-        if (!res || res.ok !== true) {
-          if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
-          var err = adminActionError(res);
-          if (result) { result.hidden = false; result.textContent = '❌ ' + err; }
-          toast('warn', '⚠️', 'Chưa gửi được thông báo', err);
-          return;
-        }
-        var sent = Number(res.sent || 0);
-        var invalid = Array.isArray(res.invalid) ? res.invalid : [];
-        var photosSent = Number(res.photos || 0);
-        var chunks = Number(res.chunks || 1);
-        var failed = Array.isArray(res.failed) ? res.failed : [];
-        var failedCount = Number(res.failed_count || failed.length || 0);
+        var payload = { broadcast_uids: batch.join('\n'), message: message, photo_url: photoParam };
+        return broadcastCall(payload).then(function (res) {
+          if (res && res.error === 'no_workflow') {
+            return webCall(Object.assign({ op: 'admin_broadcast' }, payload));
+          }
+          return res;
+        }).then(function (res) {
+          if (res && res.error === 'auth') { throw { __auth: true }; }
+          if (!res || res.ok !== true) {
+            // Cả đợt chỉ toàn UID lỗi (vd chưa bấm Start bot): ghi nhận rồi gửi tiếp đợt sau
+            if (res && res.error === 'telegram' && Array.isArray(res.failed) && res.failed.length) {
+              res.failed.forEach(function (f) { agg.failed.push(f); });
+              agg.failed_count += Number(res.failed_count || res.failed.length || 0);
+              agg.sent += Number(res.sent || 0);
+              if (Array.isArray(res.invalid)) addInvalid(res.invalid);
+              return sendNextBatch();
+            }
+            throw { __res: res };
+          }
+          agg.sent += Number(res.sent || 0);
+          if (Array.isArray(res.invalid)) addInvalid(res.invalid);
+          if (Array.isArray(res.failed)) res.failed.forEach(function (f) { agg.failed.push(f); });
+          var fc = Number(res.failed_count || (Array.isArray(res.failed) ? res.failed.length : 0) || 0);
+          agg.failed_count += fc;
+          var ph = Number(res.photos || 0);
+          if (ph > agg.photos) agg.photos = ph;
+          var ch = Number(res.chunks || 0);
+          if (ch > agg.chunks) agg.chunks = ch;
+          return sendNextBatch();
+        });
+      };
+      sendNextBatch().then(function () {
+        var sent = agg.sent;
+        var invalid = agg.invalid;
+        var photosSent = agg.photos;
+        var chunks = agg.chunks || 1;
+        var failed = agg.failed;
+        var failedCount = agg.failed_count || failed.length;
         if (sent > 0 && uploadedIds.length) { clearBroadcastPhoto(); if (photoEl) photoEl.value = ''; }
         if (failedCount === 0) clearUidPicks('#admin-broadcast-uids', '.admin-broadcast-uid');
         var failText = '';
@@ -3492,6 +3525,12 @@
         }
         if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
         if (result) { result.hidden = false; result.textContent = txt; }
+      }).catch(function (err) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
+        if (err && err.__auth) { authExpired(); return; }
+        var errMsg = adminActionError(err && err.__res ? err.__res : err);
+        if (result) { result.hidden = false; result.textContent = '❌ ' + errMsg + (agg.sent > 0 ? (' (đã gửi ' + agg.sent + ' UID trước khi lỗi)') : ''); }
+        toast('warn', '⚠️', 'Chưa gửi được thông báo', errMsg);
       });
     }).catch(function () {
       if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
