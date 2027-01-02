@@ -2282,6 +2282,7 @@
     oneSignal = null;
     var bell = $('#btn-bell'); if (bell) bell.hidden = true;
     var nb = $('#btn-notify'); if (nb) nb.hidden = true;
+    var ng = $('#btn-notify-gate'); if (ng) ng.hidden = true;
     var statusEl = $('#notify-status'); if (statusEl) statusEl.textContent = 'Chưa bật được thông báo';
     var hintEl = $('#notify-hint');
     if (hintEl) hintEl.textContent = 'Không kết nối được dịch vụ thông báo hoặc tên miền này chưa được cấu hình. Vui lòng tải lại trang hoặc liên hệ quản trị viên.';
@@ -2290,13 +2291,16 @@
   function syncNotifyUi() {
     var bell = $('#btn-bell');
     var btn = $('#btn-notify');
+    var gateBtn = $('#btn-notify-gate');
     if (!notifySupported()) {
       if (bell) bell.hidden = true;
       if (btn) btn.hidden = true;
+      if (gateBtn) gateBtn.hidden = true;
       return;
     }
     if (bell) bell.hidden = false;
     if (btn) btn.hidden = false;
+    if (gateBtn) gateBtn.hidden = false;
     var st = notifyState();
     var iosBlocked = notifyIosNeedsInstall();
     if (bell) {
@@ -2307,6 +2311,10 @@
     if (btn) {
       btn.classList.toggle('is-on', st.enabled);
       btn.textContent = st.enabled ? '🔔 Thông báo ứng dụng: Đang bật' : '🔔 Nhận thông báo trên ứng dụng';
+    }
+    if (gateBtn) {
+      gateBtn.classList.toggle('is-on', st.enabled);
+      gateBtn.textContent = st.enabled ? '🔔 Thông báo ứng dụng: Đang bật' : '🔔 Nhận thông báo qua ứng dụng';
     }
     var iphoneEl = $('#notify-iphone');
     if (iphoneEl) iphoneEl.hidden = !iosBlocked;
@@ -3535,6 +3543,8 @@
     if (bell) bell.addEventListener('click', openNotifyModal);
     var btnNotify = $('#btn-notify');
     if (btnNotify) btnNotify.addEventListener('click', openNotifyModal);
+    var notifyGate = $('#btn-notify-gate');
+    if (notifyGate) notifyGate.addEventListener('click', openNotifyModal);
     var notifyToggle = $('#notify-toggle');
     if (notifyToggle) notifyToggle.addEventListener('click', toggleNotify);
 
