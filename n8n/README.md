@@ -281,3 +281,6 @@ Muốn có **cả hai**: chạy web CheckLive trên máy (hoặc Tunnel) → Cà
 - Bot: thêm lệnh `/nhan` (nhãn riêng), `/baocao` (chỉ đếm lần chuyển LIVE ↔ DIE thật), `/gopy`, `/baoloi`; nút bật/tắt theo dõi `👤 Tên` / `🖼 Ảnh` / `☑️ Tích xanh` (`wname`, `wavatar`, `wverified`); menu có **📨 Góp ý**; `/start` nhắc khi gói/dùng thử sắp hết hạn.
 - Web API: thêm `label`, `watch_name`, `watch_avatar`, `watch_verified` cho op `action`; thêm `gift_code` cho `payment_start`; thêm các op `gift_check`, `report`, `feedback_submit`, `admin_feedback`, `admin_gift`.
 - Nhắc hạn: gói trả phí chỉ nhắc trước 1 ngày (`paid_1d`); dùng thử vẫn nhắc trước 3 giờ / 1 giờ (`trial_3h`, `trial_1h`).
+
+
+> **Lỗi tải ảnh (Mất kết nối khi tải ảnh / HTTP 500):** kiểm tra workflow **CheckLive — Tải ảnh lên Telegram (Quản trị)** (`checklive-photo-upload.json`, webhook `checklive-upload-photo`) đã được import, node **Kiểm tra quyền admin** đã chọn credential Postgres và workflow đang **Active**. Nếu chưa Active, n8n trả HTTP 500 không có CORS nên trình duyệt báo mất kết nối. Có thể gõ link ảnh công khai vào ô link ảnh để gửi tạm khi chưa bật workflow tải ảnh.

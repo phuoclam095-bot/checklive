@@ -3133,9 +3133,24 @@
               headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
               body: body.toString(),
               cache: 'no-store'
-            }).then(function (r) { return r.json(); }).then(function (res) {
+            }).then(function (r) {
+              if (r.status === 404 || r.status === 405) {
+                return { __msg: 'Workflow Tải ảnh chưa Active trong n8n — mở workflow “Tải ảnh lên Telegram (Quản trị)”, chọn credential Postgres, Save rồi Active.' };
+              }
+              return r.text().then(function (txt) {
+                var d = null;
+                try { d = txt ? JSON.parse(txt) : null; } catch (e) { d = null; }
+                if (!d || typeof d !== 'object') {
+                  if (!r.ok) return { __msg: 'Máy chủ tải ảnh trả lỗi HTTP ' + r.status + ' — kiểm tra workflow Tải ảnh đã Active và chọn credential Postgres.' };
+                  return { __msg: 'Máy chủ tải ảnh trả dữ liệu không hợp lệ.' };
+                }
+                return d;
+              });
+            }).then(function (res) {
               item.uploading = false;
-              if (res && res.ok === true && res.file_id) {
+              if (res && res.__msg) {
+                item.error = String(res.__msg);
+              } else if (res && res.ok === true && res.file_id) {
                 item.fileId = String(res.file_id);
                 item.error = '';
               } else if (res && res.error === 'admin') {
@@ -3149,7 +3164,7 @@
               resolve();
             }).catch(function () {
               item.uploading = false;
-              item.error = 'Mất kết nối khi tải ảnh';
+              item.error = 'Không kết nối được máy chủ tải ảnh — kiểm tra mạng và workflow “Tải ảnh lên Telegram (Quản trị)” đã Active trong n8n.';
               renderBroadcastPhotoPreview();
               resolve();
             });
@@ -3172,7 +3187,7 @@
       if (added > 0) {
         var okN = state.broadcastPhotos.filter(function (p) { return !!p.fileId; }).length;
         var errN = state.broadcastPhotos.filter(function (p) { return !p.uploading && !p.fileId; }).length;
-        if (errN > 0) toast('warn', '🖼', 'Có ' + errN + ' ảnh chưa tải lên được', 'Bấm ✕ Bỏ ảnh lỗi rồi chọn lại ảnh khác.');
+        if (errN > 0) toast('warn', '🖼', 'Có ' + errN + ' ảnh chưa tải lên được', 'Kiểm tra workflow “Tải ảnh lên Telegram (Quản trị)” đã Active + chọn credential Postgres trong n8n; hoặc bấm ✕ Bỏ ảnh lỗi rồi chọn lại.');
         else if (okN > 0) toast('live', '🖼', 'Đã tải ' + okN + ' ảnh lên Telegram', 'Ảnh sẽ được gửi kèm khi bạn bấm Gửi thông báo.');
       }
     });
