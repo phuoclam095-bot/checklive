@@ -159,9 +159,9 @@
     var u = String(cfg.BROADCAST_URL || '').trim();
     if (/^https?:\/\/[^\s]+$/i.test(u) && u.indexOf('YOUR-') === -1 && u.indexOf('YOUR_') === -1) return u;
     var w = webhookUrl();
-    if (w && /\/checklive-web\/?(\?.*)?$/i.test(w)) return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-broadcast');
+    if (w && /\/checklive-web\/?(\?.*)?$/i.test(w)) return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-broadcast-v2');
     var up = uploadWebhookUrl();
-    if (up && /\/checklive-upload-photo\/?(\?.*)?$/i.test(up)) return up.replace(/\/checklive-upload-photo\/?(\?.*)?$/i, '/checklive-broadcast');
+    if (up && /\/checklive-upload-photo\/?(\?.*)?$/i.test(up)) return up.replace(/\/checklive-upload-photo\/?(\?.*)?$/i, '/checklive-broadcast-v2');
     return '';
   }
   function appPushWebhookUrl() {
@@ -218,13 +218,17 @@
       body: body.toString(),
       cache: 'no-store',
     }).then(function (res) {
-      if (!res) return { ok: false, error: 'network' };
+      if (!res) return { ok: false, error: 'no_workflow' };
       if (res.status === 404 || res.status === 405) return { ok: false, error: 'no_workflow' };
       if (!res.ok) return { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả lỗi HTTP ' + res.status + ' — kiểm tra workflow gửi thông báo đã Active và chọn credential Postgres.' };
       return res.json().then(function (d) {
         return (d && typeof d === 'object') ? d : { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' };
       }).catch(function () { return { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' }; });
-    }).catch(function () { return { ok: false, error: 'network' }; });
+    }).catch(function () {
+      // Workflow riêng chưa Active thường trả 404 không kèm CORS nên trình duyệt báo lỗi mạng;
+      // coi như chưa có workflow để còn tự chuyển sang đường dự phòng qua checklive-web.
+      return { ok: false, error: 'no_workflow' };
+    });
   }
   // Gửi thông báo ứng dụng OneSignal qua workflow checklive-app-push (gửi thử tới UID admin hoặc gửi riêng cho danh sách UID).
   function appPushCall(payload) {
@@ -3347,20 +3351,41 @@
     var photosToSend = uploadedIds.length ? uploadedIds : (photoUrl ? [photoUrl] : []);
     var photoParam = photosToSend.join('\n');
     var result = $('#admin-broadcast-result');
-    if (!uids.trim()) { toast('warn', '📣', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.'); return; }
-    if (!message) { toast('warn', '📣', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo cần gửi.'); if (msgEl) msgEl.focus(); return; }
-    if (uploading) { toast('warn', '🖼', 'Ảnh đang được tải lên', 'Đợi vài giây cho tất cả ảnh tải xong rồi bấm Gửi thông báo.'); return; }
-    if (photosToSend.length > 10) { toast('warn', '🖼', 'Tối đa 10 ảnh', 'Bỏ bớt ảnh để chỉ gửi tối đa 10 ảnh mỗi lần.'); return; }
+    var btn = document.querySelector('[data-admin-action="broadcast"]');
+    if (!uids.trim()) {
+      if (result) { result.hidden = false; result.textContent = '❌ Chưa có UID nhận — hãy dán UID hoặc tick chọn UID đã từng sử dụng.'; }
+      toast('warn', '📣', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.');
+      return;
+    }
+    if (!message) {
+      if (result) { result.hidden = false; result.textContent = '❌ Chưa nhập nội dung thông báo Telegram.'; }
+      toast('warn', '📣', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo cần gửi.');
+      if (msgEl) msgEl.focus();
+      return;
+    }
+    if (uploading) {
+      if (result) { result.hidden = false; result.textContent = '⏳ Ảnh đang được tải lên — đợi vài giây rồi bấm Gửi thông báo Telegram.'; }
+      toast('warn', '🖼', 'Ảnh đang được tải lên', 'Đợi vài giây cho tất cả ảnh tải xong rồi bấm Gửi thông báo.');
+      return;
+    }
+    if (photosToSend.length > 10) {
+      if (result) { result.hidden = false; result.textContent = '❌ Tối đa 10 ảnh mỗi lần gửi.'; }
+      toast('warn', '🖼', 'Tối đa 10 ảnh', 'Bỏ bớt ảnh để chỉ gửi tối đa 10 ảnh mỗi lần.');
+      return;
+    }
     for (var pi = 0; pi < photosToSend.length; pi++) {
       var one = photosToSend[pi];
       if (!/^https?:\/\/[^\s]+$/i.test(one) && !/^[A-Za-z0-9_\-+/=:.~]{10,600}$/.test(one)) {
+        if (result) { result.hidden = false; result.textContent = '❌ Có ảnh chưa hợp lệ — bỏ ảnh lỗi rồi thử lại.'; }
         toast('warn', '🖼', 'Ảnh chưa hợp lệ', 'Có ảnh chưa tải lên được hoặc link ảnh không hợp lệ — bỏ ảnh lỗi rồi thử lại.');
         return;
       }
     }
-    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photosToSend.length ? ('\nKèm ' + photosToSend.length + ' ảnh.') : '') + '\n(Mục này chỉ gửi Telegram, không gửi thông báo ứng dụng.)')) return;
-    var btn = document.querySelector('[data-admin-action="broadcast"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
+    if (result) {
+      result.hidden = false;
+      result.textContent = '⏳ Đang gửi thông báo Telegram tới ' + uids.split(/[\s,;|]+/).filter(Boolean).length + ' UID' + (photosToSend.length ? (' kèm ' + photosToSend.length + ' ảnh') : '') + '…';
+    }
     var payload = { broadcast_uids: uids, message: message, photo_url: photoParam };
     broadcastCall(payload).then(function (res) {
       if (res && res.error === 'no_workflow') {
