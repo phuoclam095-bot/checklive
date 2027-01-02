@@ -131,7 +131,7 @@ Import và chọn credential theo hướng dẫn trong [`../n8n/README.md`](../n
 
 1. Tạo ứng dụng **Web Push** trên [OneSignal](https://onesignal.com) cho đúng tên miền (origin) `https://checklive.online` — **không dùng lại app của tên miền cũ** (vd `chonanhnhanh.vn`): mỗi app Web Push OneSignal gắn với 1 origin, app cũ sẽ làm SDK không khởi tạo được trên Vercel (nút bị kẹt “Đang chuẩn bị thông báo…”).
    - Site URL nhập `https://checklive.online` (không kèm `/checklive/`).
-   - Chọn **Custom Code** (hoặc Typical Site → Advanced Push Settings → Customize service worker paths: path/scope `/checklive/push/onesignal/`, filename `OneSignalSDKWorker.js`) để khớp với `serviceWorkerPath` trong `js/app.js`.
+   - Chọn **Custom Code** (hoặc Typical Site → Advanced Push Settings → Customize service worker paths: path/scope `/push/onesignal/`, filename `OneSignalSDKWorker.js`) để khớp với `serviceWorkerOverrideForTypical: true` + `path`/`serviceWorkerPath` trong `js/app.js`. Nếu dashboard còn cấu hình path cũ `/checklive/push/onesignal/`, web vẫn tự ghi đè về `/push/onesignal/OneSignalSDKWorker.js` nên nút thông báo ứng dụng không còn báo “Chưa kết nối được dịch vụ thông báo”.
 2. Điền **App ID** mới vào `ONESIGNAL_APP_ID` trong `js/config.js` (chỉ App ID công khai — **không** đặt App API Key vào web).
 3. Điền `onesignal_app_id` + `onesignal_api_key` (App API Key của app mới) trong `checklive_settings` + `site_url` (link mở khi bấm thông báo):
 
@@ -305,14 +305,14 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
 - Web: cửa sổ 💬 Hỗ trợ có thêm **📨 Gửi góp ý** và **⚠️ Báo lỗi trạng thái nick** (chọn nick từ danh sách); mỗi thẻ nick có nút **⚠️ Báo lỗi** điền sẵn nick. Admin xem và đánh dấu đã xem / đã xử lý / xóa trong cửa sổ Quản trị (`op=feedback_submit`, `op=admin_feedback`).
 
 ### 8) Workflow n8n cần import lại
-`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=49`, `css/style.css?v=28`.
+`checklive-check-alerts.json` (18 node), `checklive-telegram-bot.json` (23 node), `checklive-web-api.json` (17 node). Workflow nhắc hạn và thanh toán không đổi cấu trúc node (chỉ dùng SQL mới). Sau khi import, chọn lại credential Postgres như hướng dẫn trong `n8n/README.md` rồi Save + Active. Xóa cache ứng dụng (hoặc đóng/mở lại PWA) để nhận `js/app.js?v=50`, `css/style.css?v=28`.
 
 ### Cập nhật: nút lấy tin nhắn quảng cáo mã quà tặng + banner web
 - Trong **📊 Quản trị → 🎁 Mã quà tặng giảm giá**, mỗi mã có thêm:
   - **📋 Lấy tin nhắn**: sao chép tin nhắn quảng cáo mã (kèm mức giảm, hạn dùng, link web) để dán gửi Telegram/Zalo.
   - **📣 Gửi Telegram**: điền sẵn tin nhắn vào mục **Gửi thông báo Telegram cho nhiều UID** bên dưới để chọn UID và gửi.
   - **📢 Bật banner web / 🛑 Tắt banner web**: bật banner quảng cáo mã ở đầu trang web và trong cửa sổ thanh toán (chỉ một mã hiện banner tại một thời điểm); khách bấm **🎁 Dùng mã ngay** để tự điền mã và tạo QR đã giảm.
-- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=28`, `js/app.js?v=49`).
+- Cần chạy lại `migration-features.sql` (bổ sung cột `banner_enabled`, `banner_text` + hàm `checklive_admin_gift_banner`, `checklive_gift_banner`) và import lại `checklive-web-api.json` (thêm op `banner`, `admin_gift_banner`). Sau đó xóa cache/tải lại web (`css/style.css?v=28`, `js/app.js?v=50`).
 
 ### Cập nhật: gửi thông báo Telegram kèm nhiều ảnh + chữ dài qua workflow riêng
 - **Quản trị → Gửi thông báo Telegram nhiều UID**: chọn ảnh trực tiếp từ máy/điện thoại (tối đa 10 ảnh, mỗi ảnh ≤ 5MB) hoặc dán link ảnh công khai; nội dung hỗ trợ Markdown (`**đậm**`, `` `mã` ``, `[chữ](https://...)`, `~~gạch~~`) tối đa 12.000 ký tự và tự chia thành nhiều tin (mỗi tin dưới giới hạn Telegram). Chữ ngắn ≤ 1024 ký tự sẽ làm chú thích ảnh/album; chữ dài hơn sẽ gửi ảnh/album trước rồi gửi tiếp từng phần chữ, cách nhau ~1 giây cho mỗi UID để không bị Telegram giới hạn tần suất.
@@ -320,13 +320,13 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
   - `n8n/checklive-photo-upload.json` (webhook `checklive-upload-photo`): nhận ảnh base64 từ web (kèm token phiên admin), gửi lên Telegram để lấy `file_id` (quyền `UPLOAD_URL` trong `js/config.js`).
   - `n8n/checklive-broadcast.json` (webhook `checklive-broadcast-v2`): kiểm tra quyền admin, chuyển Markdown → HTML, gửi tuần tự `sendPhoto`/`sendMediaGroup`/`sendMessage` và trả về kết quả/lỗi cụ thể cho web (quyền `BROADCAST_URL` trong `js/config.js`).
 - Cách bật: import lần lượt 2 workflow trên trong n8n, mở node **Kiểm tra quyền admin** chọn credential Postgres rồi **Save** + **Active**. Nếu chưa import workflow broadcast, web tự quay về đường cũ qua `checklive-web-api`.
-- Sau khi cập nhật web: xóa cache / Ctrl+F5 để nhận `js/config.js?v=15`, `js/app.js?v=49`, `css/style.css?v=28`.
+- Sau khi cập nhật web: xóa cache / Ctrl+F5 để nhận `js/config.js?v=15`, `js/app.js?v=50`, `css/style.css?v=28`.
 
 ### Cập nhật: thông báo ứng dụng (OneSignal) khi gửi thông báo + nút gửi thử
 - **Quản trị → Gửi thông báo Telegram cho nhiều UID**: thêm ô **Gửi kèm thông báo ứng dụng (OneSignal)** (mặc định bật) và nút **🔔 Gửi thử thông báo ứng dụng** (gửi riêng tới UID admin để kiểm tra thiết bị đã bật thông báo chưa).
 - Workflow mới `n8n/checklive-app-push.json` (8 node, webhook `checklive-app-push`, quyền `APP_PUSH_URL` trong `js/config.js`): kiểm tra admin bằng token phiên, đọc `onesignal_app_id`, `onesignal_api_key`, `site_url` từ `checklive_settings`, gọi `https://api.onesignal.com/notifications` với `include_aliases: { external_id: [...] }` tới đúng các UID đã chọn (hoặc UID admin khi gửi thử), trả về số thiết bị nhận (`recipients`) hoặc lỗi OneSignal cụ thể.
 - Nếu chưa có khoá OneSignal trong `checklive_settings`, web báo rõ *“Chưa cấu hình OneSignal trong CSDL…”*; nếu chưa Active workflow mới, web báo *“Workflow thông báo ứng dụng chưa Active trong n8n…”*. Thông báo Telegram vẫn gửi bình thường dù thông báo ứng dụng lỗi.
-- Cách bật: import `n8n/checklive-app-push.json` trong n8n → mở node **Kiểm tra quyền admin** chọn credential Postgres → Save → Active. Sau đó Ctrl+F5 web (`js/config.js?v=15`, `js/app.js?v=49`).
+- Cách bật: import `n8n/checklive-app-push.json` trong n8n → mở node **Kiểm tra quyền admin** chọn credential Postgres → Save → Active. Sau đó Ctrl+F5 web (`js/config.js?v=15`, `js/app.js?v=50`).
 
 ### Giao diện nhận thông báo ứng dụng
 - Web tự ẩn hộp thoại tiếng Anh và nút chuông nổi mặc định do dịch vụ thông báo chèn (`#onesignal-slidedown-container`, `#onesignal-bell-container`, `#onesignal-loading-container` trong `css/style.css`) để chỉ dùng giao diện CheckLive như cũ: nút chuông trên thanh đầu trang và hộp thoại **🔔 Cài đặt thông báo trên ứng dụng** (nút **🔔 Nhận thông báo trên ứng dụng** trong thanh thao tác).
@@ -336,4 +336,5 @@ Chạy `migration-features.sql` (hoặc chạy lại toàn bộ `supabase-public
 - Trong thanh thao tác (sau khi đăng nhập), nút **🔔 Nhận thông báo trên ứng dụng** (`#btn-notify`) nằm ngay cạnh nút **🔔 Nhận thông báo Telegram** (`#btn-telegram`).
 - Nút luôn hiển thị kể cả khi dịch vụ thông báo lỗi/chưa tải được hoặc trình duyệt chưa hỗ trợ; bấm vào vẫn mở hộp thoại **🔔 Cài đặt thông báo trên ứng dụng** kèm giải thích. Khi đã bật, nút đổi thành **“🔔 Thông báo ứng dụng: Đang bật”**.
 - Không đặt nút này ở khung đăng nhập; khu vực Quản trị giữ nguyên (ô **Gửi kèm thông báo ứng dụng (OneSignal)** và nút **🔔 Gửi thử thông báo ứng dụng**).
-- Tải lại web để nhận `js/app.js?v=49` (`index.html`).
+- Sửa lỗi “Chưa kết nối được dịch vụ thông báo”: bật `serviceWorkerOverrideForTypical: true` và truyền `path`/`serviceWorkerPath` để web luôn đăng ký worker tại `/push/onesignal/OneSignalSDKWorker.js`, không bị OneSignal dashboard kéo về path cũ `/checklive/push/onesignal/` (404).
+- Tải lại web để nhận `js/app.js?v=50` (`index.html`).
