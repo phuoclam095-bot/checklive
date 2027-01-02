@@ -126,6 +126,7 @@
   var tgBusy = false;
   var loggingIn = false;
   var notifyBusy = false;
+  var notifyFailed = false;
 
   /* ------------------------------------------------------------------ helpers */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -2280,27 +2281,17 @@
   }
   function notifyInitFailed() {
     oneSignal = null;
-    var bell = $('#btn-bell'); if (bell) bell.hidden = true;
-    var nb = $('#btn-notify'); if (nb) nb.hidden = true;
-    var ng = $('#btn-notify-gate'); if (ng) ng.hidden = true;
-    var statusEl = $('#notify-status'); if (statusEl) statusEl.textContent = 'Chưa bật được thông báo';
-    var hintEl = $('#notify-hint');
-    if (hintEl) hintEl.textContent = 'Không kết nối được dịch vụ thông báo hoặc tên miền này chưa được cấu hình. Vui lòng tải lại trang hoặc liên hệ quản trị viên.';
-    var toggle = $('#notify-toggle'); if (toggle) { toggle.disabled = true; toggle.textContent = '🔔 Bật thông báo'; }
+    notifyFailed = true;
+    syncNotifyUi();
   }
   function syncNotifyUi() {
     var bell = $('#btn-bell');
     var btn = $('#btn-notify');
-    var gateBtn = $('#btn-notify-gate');
-    if (!notifySupported()) {
-      if (bell) bell.hidden = true;
-      if (btn) btn.hidden = true;
-      if (gateBtn) gateBtn.hidden = true;
-      return;
-    }
+    var supported = notifySupported();
+    // Luôn giữ nút nhận thông báo ứng dụng cạnh nút Telegram, kể cả khi dịch vụ thông báo lỗi/chưa hỗ trợ,
+    // để người dùng bấm vào vẫn thấy hộp thoại giải thích thay vì nút biến mất.
     if (bell) bell.hidden = false;
     if (btn) btn.hidden = false;
-    if (gateBtn) gateBtn.hidden = false;
     var st = notifyState();
     var iosBlocked = notifyIosNeedsInstall();
     if (bell) {
@@ -2311,10 +2302,6 @@
     if (btn) {
       btn.classList.toggle('is-on', st.enabled);
       btn.textContent = st.enabled ? '🔔 Thông báo ứng dụng: Đang bật' : '🔔 Nhận thông báo trên ứng dụng';
-    }
-    if (gateBtn) {
-      gateBtn.classList.toggle('is-on', st.enabled);
-      gateBtn.textContent = st.enabled ? '🔔 Thông báo ứng dụng: Đang bật' : '🔔 Nhận thông báo qua ứng dụng';
     }
     var iphoneEl = $('#notify-iphone');
     if (iphoneEl) iphoneEl.hidden = !iosBlocked;
@@ -2327,7 +2314,19 @@
     var hint = 'Bấm “Bật thông báo” để nhận tin ngay trên thiết bị này khi nick đổi trạng thái. Khi được hỏi, hãy chọn “Cho phép”.';
     var btnText = '🔔 Bật thông báo';
     var disabled = false;
-    if (!oneSignal) {
+    if (!supported) {
+      mode = 'warn';
+      title = 'Thiết bị chưa hỗ trợ thông báo ứng dụng';
+      hint = 'Trình duyệt này không hỗ trợ thông báo đẩy hoặc trang chưa dùng HTTPS. Hãy dùng Telegram để nhận cảnh báo khi nick đổi trạng thái.';
+      btnText = '🔕 Không hỗ trợ';
+      disabled = true;
+    } else if (notifyFailed) {
+      mode = 'blocked';
+      title = 'Chưa bật được thông báo';
+      hint = 'Không kết nối được dịch vụ thông báo hoặc tên miền này chưa được cấu hình. Vui lòng tải lại trang hoặc liên hệ quản trị viên.';
+      btnText = '🔕 Chưa kết nối được';
+      disabled = true;
+    } else if (!oneSignal) {
       mode = 'idle';
       title = 'Đang chuẩn bị thông báo…';
       hint = 'Vui lòng đợi trong giây lát rồi thử lại.';
@@ -2407,6 +2406,7 @@
         });
         Promise.resolve(initPromise).then(function () {
           clearTimeout(watchdog);
+          notifyFailed = false;
           oneSignal = OneSignal;
           syncOneSignalUid();
           try {
@@ -2429,6 +2429,16 @@
   }
   function toggleNotify() {
     if (notifyBusy) return;
+    if (!notifySupported()) {
+      toast('warn', '🔕', 'Thiết bị chưa hỗ trợ thông báo ứng dụng', 'Hãy dùng Telegram để nhận cảnh báo khi nick đổi trạng thái.');
+      syncNotifyUi();
+      return;
+    }
+    if (notifyFailed) {
+      toast('warn', '🔔', 'Chưa kết nối được dịch vụ thông báo', 'Hãy tải lại trang hoặc dùng Telegram để nhận cảnh báo.');
+      syncNotifyUi();
+      return;
+    }
     if (!oneSignal) {
       toast('warn', '🔔', 'Đang chuẩn bị thông báo…', 'Thử bấm lại sau 1–2 giây.');
       syncNotifyUi();
@@ -3543,8 +3553,6 @@
     if (bell) bell.addEventListener('click', openNotifyModal);
     var btnNotify = $('#btn-notify');
     if (btnNotify) btnNotify.addEventListener('click', openNotifyModal);
-    var notifyGate = $('#btn-notify-gate');
-    if (notifyGate) notifyGate.addEventListener('click', openNotifyModal);
     var notifyToggle = $('#notify-toggle');
     if (notifyToggle) notifyToggle.addEventListener('click', toggleNotify);
 
