@@ -2395,7 +2395,11 @@
         var swDir = new URL('./push/onesignal/', document.baseURI).pathname;
         var initPromise = OneSignal.init({
           appId: String(cfg.ONESIGNAL_APP_ID).trim(),
-          serviceWorkerPath: swDir + 'OneSignalSDKWorker.js',
+          // OneSignal dashboard còn cấu hình path cũ /checklive/push/onesignal/ (404 trên tên miền gốc).
+          // serviceWorkerOverrideForTypical bắt buộc SDK dùng đúng path/scope /push/onesignal/ của web này.
+          serviceWorkerOverrideForTypical: true,
+          path: swDir,
+          serviceWorkerPath: 'OneSignalSDKWorker.js',
           serviceWorkerParam: { scope: swDir },
           allowLocalhostAsSecureOrigin: true,
           welcomeNotification: {
