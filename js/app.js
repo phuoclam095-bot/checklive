@@ -2252,16 +2252,45 @@
     return oneSignalConfigured() && ('Notification' in window) && !!window.isSecureContext;
   }
   function syncOneSignalUid() {
-    if (!oneSignal) return;
+    if (!oneSignal) return Promise.resolve();
     try {
       if (isLoggedIn() && typeof oneSignal.login === 'function') {
         var p = oneSignal.login(String(state.ownerUid));
-        if (p && typeof p.catch === 'function') p.catch(function (err) { console.warn('push login error', err); });
+        if (p && typeof p.catch === 'function') return p.catch(function (err) { console.warn('push login error', err); });
+        return Promise.resolve(p);
       } else if (typeof oneSignal.logout === 'function') {
         var q = oneSignal.logout();
-        if (q && typeof q.catch === 'function') q.catch(function (err) { console.warn('push logout error', err); });
+        if (q && typeof q.catch === 'function') return q.catch(function (err) { console.warn('push logout error', err); });
+        return Promise.resolve(q);
       }
     } catch (e) { console.warn('push login exception', e); }
+    return Promise.resolve();
+  }
+  // Gửi 1 thông báo thử ngay trên thiết bị sau khi bật để người dùng biết thông báo đã hoạt động.
+  function showEnableTestNotification() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    var iconUrl = new URL('./icons/notification-icon-256.png', document.baseURI).href;
+    var title = '🔔 CheckLive — Đã bật thông báo';
+    var body = 'Thiết bị này đã sẵn sàng nhận thông báo khi nick theo dõi đổi LIVE / DIE.';
+    var fallback = function () {
+      try {
+        var n = new Notification(title, { body: body, icon: iconUrl, tag: 'checklive-enabled-' + Date.now() });
+        n.onclick = function () { try { window.focus(); n.close(); } catch (e) { /* ignore */ } };
+      } catch (e) { /* ignore */ }
+    };
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.showNotification(title, {
+            body: body,
+            icon: iconUrl,
+            badge: iconUrl,
+            tag: 'checklive-enabled-' + Date.now(),
+            data: { url: './' },
+          });
+        }).catch(fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
   }
   function notifyIosNeedsInstall() {
     return isIOS() && !isStandalone();
@@ -2347,7 +2376,7 @@
     } else if (st.enabled) {
       mode = 'on';
       title = 'Đã bật thông báo trên thiết bị này';
-      hint = 'Bạn sẽ nhận thông báo mỗi khi nick theo dõi đổi LIVE / DIE — kể cả khi không mở ứng dụng.';
+      hint = 'Bạn sẽ nhận thông báo mỗi khi nick theo dõi đổi LIVE / DIE — kể cả khi không mở ứng dụng. Thông báo thật sẽ đến khi nick đổi trạng thái (hoặc quản trị viên gửi thử).';
       btnText = '🔕 Tắt thông báo';
     } else if (st.granted) {
       mode = 'off';
@@ -2482,13 +2511,20 @@
     ask.then(function (ok) {
       var st2 = notifyState();
       if (!(ok || st2.granted)) return { granted: false };
-      if (ps && typeof ps.optIn === 'function') return Promise.resolve(ps.optIn()).then(function () { return { granted: true }; });
-      return { granted: true };
+      // Gắn thiết bị với đúng UID Telegram trước khi bật nhận thông báo
+      return Promise.resolve(syncOneSignalUid()).then(function () {
+        var psNow = null;
+        try { psNow = oneSignal && oneSignal.User && oneSignal.User.PushSubscription ? oneSignal.User.PushSubscription : null; } catch (e) { psNow = null; }
+        if (psNow && typeof psNow.optIn === 'function') return Promise.resolve(psNow.optIn()).then(function () { return { granted: true }; });
+        if (ps && typeof ps.optIn === 'function') return Promise.resolve(ps.optIn()).then(function () { return { granted: true }; });
+        return { granted: true };
+      });
     }).then(function (res) {
       notifyBusy = false;
       if (res && res.granted) {
         syncOneSignalUid();
-        toast('live', '🔔', 'Đã bật thông báo trên ứng dụng', 'Bạn sẽ nhận thông báo khi nick đổi trạng thái, kèm link mở nhanh.');
+        showEnableTestNotification();
+        toast('live', '🔔', 'Đã bật thông báo trên ứng dụng', 'Đã gửi 1 thông báo thử trên thiết bị để bạn kiểm tra.');
       } else {
         var st3 = notifyState();
         var denied = st3.perm === 'denied';

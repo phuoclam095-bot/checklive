@@ -1,7 +1,7 @@
 /* CheckLive static PWA service worker — network-first cho file cùng origin (để cập nhật
  * js/config.js / giao diện mới ngay khi online), cache dự phòng khi offline.
  * OneSignal có service worker riêng ở push/onesignal/OneSignalSDKWorker.js (không đụng nhau). */
-const CACHE = 'checklive-static-v35';
+const CACHE = 'checklive-static-v36';
 const SHELL = [
   './',
   './index.html',
@@ -80,5 +80,25 @@ self.addEventListener('fetch', (event) => {
           return Response.error();
         })
       )
+  );
+});
+
+// Bấm vào thông báo thử trên thiết bị → mở / focus tab CheckLive
+self.addEventListener('notificationclick', (event) => {
+  const n = event.notification;
+  const data = (n && n.data) ? n.data : {};
+  const targetUrl = new URL(data.url || './', self.registration.scope).href;
+  if (n) n.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url && c.url.indexOf(self.registration.scope) === 0) {
+          if ('focus' in c) return c.focus();
+          if ('navigate' in c) return c.navigate(targetUrl);
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
+    })
   );
 });
