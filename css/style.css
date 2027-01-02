@@ -1183,6 +1183,13 @@ h1 {
 .saved-uid { font-size: 13px; color: var(--text); margin-bottom: 10px; word-break: break-word; }
 .saved-uid span { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .saved-box .form-actions { margin-top: 0; }
+/* Ẩn giao diện mặc định (tiếng Anh) do dịch vụ thông báo tự chèn — CheckLive chỉ dùng
+   nút chuông trên thanh đầu trang và hộp thoại "Cài đặt thông báo trên ứng dụng". */
+#onesignal-bell-container,
+#onesignal-slidedown-container,
+#onesignal-loading-container,
+.onesignal-bell-container,
+.onesignal-slidedown-container { display: none !important; visibility: hidden !important; }
 .notify-box .step-text { margin-bottom: 2px; }
 .notify-box .form-actions { margin-top: 12px; }
 .notify-box .form-actions .btn { flex: 1 1 auto; justify-content: center; }
