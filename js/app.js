@@ -108,6 +108,9 @@
     adminFeedbackCounts: null,
     promoBanners: [],
     broadcastPhotos: [],
+    appSubs: null,
+    appSubsLoading: false,
+    appSubsError: '',
   };
 
   var pollingTimer = null;
@@ -2884,6 +2887,9 @@
     var appPick = users.filter(function (u) { return !!String(u.telegram_uid || '').trim(); });
     html += '<div class="admin-section admin-app-push"><h4>🔔 Gửi thông báo ứng dụng (OneSignal)</h4>' +
       '<p class="form-hint">Mục này chỉ gửi thông báo ứng dụng tới thiết bị đã bật thông báo trên CheckLive — không gửi qua Telegram. Thiết bị phải đăng nhập đúng UID Telegram và đã bấm “🔔 Nhận thông báo trên ứng dụng”.</p>' +
+      '<div class="admin-broadcast-pick"><span class="form-hint"><b>UID đã đăng ký nhận thông báo trên OneSignal</b> (theo external_id — chỉ các UID này mới có thiết bị nhận):</span>' +
+      '<div class="form-actions"><button class="btn" type="button" data-admin-action="app-subs-refresh">🔄 Tải lại danh sách</button></div>' +
+      '<div id="admin-app-subs"><p class="form-hint">Đang tải danh sách UID đã đăng ký thông báo…</p></div></div>' +
       '<label class="field"><span>UID Telegram nhận thông báo ứng dụng (dán nhiều UID cách nhau dấu phẩy, khoảng trắng hoặc xuống dòng — tối đa 500 UID)</span>' +
       '<textarea id="admin-app-uids" rows="2" maxlength="12000" spellcheck="false" placeholder="Ví dụ: 5605127948, 5947873490"></textarea></label>' +
       (appPick.length ? '<div class="admin-broadcast-pick"><span class="form-hint">Chọn nhanh UID đã từng sử dụng:</span>' +
@@ -3056,6 +3062,7 @@
       state.adminStats = res;
       renderAdminStats(res);
       renderAdminExtras();
+      loadAdminAppSubs();
       webCall({ op: 'admin_gift', action: 'list' }).then(function (g) {
         state.adminGifts = (g && g.ok === true && Array.isArray(g.gifts)) ? g.gifts : [];
         renderAdminExtras();
@@ -3077,6 +3084,9 @@
     state.adminFeedback = null;
     state.adminFeedbackCounts = null;
     state.broadcastPhotos = [];
+    state.appSubs = null;
+    state.appSubsLoading = false;
+    state.appSubsError = '';
     openModal('#ops-modal');
     loadAdminStats();
   }
@@ -3392,6 +3402,64 @@
       if (result) { result.hidden = false; result.textContent = txt; }
     });
   }
+  function renderAdminAppSubs() {
+    var box = $('#admin-app-subs');
+    if (!box) return;
+    if (state.appSubsLoading && !state.appSubs) {
+      box.innerHTML = '<p class="form-hint">Đang tải danh sách UID đã đăng ký thông báo…</p>';
+      return;
+    }
+    if (state.appSubsError) {
+      box.innerHTML = '<p class="form-hint">❌ ' + esc(state.appSubsError) + '</p>';
+      return;
+    }
+    var data = state.appSubs;
+    if (!data) {
+      box.innerHTML = '<p class="form-hint">Chưa tải danh sách UID đã đăng ký thông báo.</p>';
+      return;
+    }
+    var list = Array.isArray(data.uids) ? data.uids : [];
+    if (!list.length) {
+      box.innerHTML = '<p class="form-hint">OneSignal chưa có UID nào đăng ký nhận thông báo ứng dụng. Hãy đăng nhập web bằng Telegram → bấm 🔔 Nhận thông báo trên ứng dụng → Cho phép.</p>';
+      return;
+    }
+    var html = '<p class="form-hint">Tìm thấy <b>' + esc(String(list.length)) + '</b> UID có thiết bị đăng ký thông báo · tổng <b>' + esc(String(Number(data.devices || 0))) + '</b> thiết bị · OneSignal báo tổng <b>' + esc(String(Number(data.total_count || 0))) + '</b> subscription' + (Number(data.total_count || 0) > Number(data.devices || 0) ? ' (chỉ hiển thị tối đa 300 thiết bị đầu tiên)' : '') + '.</p>';
+    html += '<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Chọn</th><th>UID Telegram</th><th>Thiết bị bật</th><th>Tổng thiết bị</th><th>Loại</th><th>Hoạt động gần nhất</th></tr></thead><tbody>' +
+      list.map(function (u) {
+        var uid = String(u.uid || '');
+        var enabled = Number(u.enabled || 0);
+        var devices = Number(u.devices || 0);
+        var last = Number(u.last_active || 0);
+        var types = Array.isArray(u.types) ? u.types.join(', ') : '';
+        return '<tr><td><input type="checkbox" class="admin-app-uid" value="' + esc(uid) + '" aria-label="Chọn UID ' + esc(uid) + '"></td>' +
+          '<td><b>' + esc(uid) + '</b></td>' +
+          '<td>' + (enabled > 0 ? ('✅ ' + esc(String(enabled))) : '⚠️ 0') + '</td>' +
+          '<td>' + esc(String(devices)) + '</td>' +
+          '<td>' + esc(types || '—') + '</td>' +
+          '<td>' + (last ? esc(fmtAbs(last)) : '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    box.innerHTML = html;
+  }
+  function loadAdminAppSubs() {
+    if (state.appSubsLoading) return;
+    state.appSubsLoading = true;
+    state.appSubsError = '';
+    renderAdminAppSubs();
+    appPushCall({ mode: 'subscriptions' }).then(function (res) {
+      state.appSubsLoading = false;
+      if (res && res.error === 'auth') { authExpired(); return; }
+      if (res && res.ok === true && Array.isArray(res.uids)) {
+        state.appSubs = res;
+        state.appSubsError = '';
+      } else {
+        state.appSubs = null;
+        var msg = appPushError(res);
+        if (res && res.error === 'message') msg = 'Workflow Thông báo ứng dụng chưa hỗ trợ xem danh sách UID — hãy import lại n8n/checklive-app-push.json trong n8n rồi Active.';
+        state.appSubsError = msg;
+      }
+      renderAdminAppSubs();
+    });
+  }
   function adminAppBroadcast() {
     if (!isLoggedIn()) { authExpired(); return; }
     var ta = $('#admin-app-uids');
@@ -3409,11 +3477,11 @@
     var photo = photoEl ? String(photoEl.value || '').trim() : '';
     var result = $('#admin-app-result');
     var btn = document.querySelector('[data-admin-action="app-broadcast"]');
-    if (!uids.trim()) { toast('warn', '🔔', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.'); return; }
-    if (!message) { toast('warn', '🔔', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo ứng dụng cần gửi.'); if (msgEl) msgEl.focus(); return; }
-    if (photo && !/^https?:\/\/[^\s]+$/i.test(photo)) { toast('warn', '🖼', 'Link ảnh chưa hợp lệ', 'Ảnh thông báo ứng dụng phải là link http(s) công khai.'); return; }
-    if (!window.confirm('Gửi thông báo ứng dụng tới danh sách UID đã chọn/dán?\n(Mục này chỉ gửi thông báo ứng dụng, không gửi Telegram.)' + (photo ? '\nKèm ảnh công khai.' : ''))) return;
+    if (!uids.trim()) { if (result) { result.hidden = false; result.textContent = '❌ Chưa có UID nhận — hãy dán UID hoặc tick chọn UID đã đăng ký.'; } toast('warn', '🔔', 'Chưa có UID nhận', 'Hãy dán ít nhất một UID hoặc chọn UID đã từng sử dụng.'); return; }
+    if (!message) { if (result) { result.hidden = false; result.textContent = '❌ Chưa nhập nội dung thông báo ứng dụng.'; } toast('warn', '🔔', 'Chưa nhập nội dung', 'Hãy nhập nội dung thông báo ứng dụng cần gửi.'); if (msgEl) msgEl.focus(); return; }
+    if (photo && !/^https?:\/\/[^\s]+$/i.test(photo)) { if (result) { result.hidden = false; result.textContent = '❌ Link ảnh phải là link http(s) công khai.'; } toast('warn', '🖼', 'Link ảnh chưa hợp lệ', 'Ảnh thông báo ứng dụng phải là link http(s) công khai.'); return; }
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
+    if (result) { result.hidden = false; result.textContent = '⏳ Đang gửi thông báo ứng dụng tới ' + uids.split(/[\s,;|]+/).filter(Boolean).length + ' UID…'; }
     appPushCall({ mode: 'broadcast', broadcast_uids: uids, message: message, title: title, photo_url: photo }).then(function (res) {
       if (btn) { btn.disabled = false; btn.textContent = '🔔 Gửi thông báo ứng dụng'; }
       if (res && res.error === 'auth') { authExpired(); return; }
@@ -3493,6 +3561,7 @@
       var action = b.getAttribute('data-admin-action');
       if (action === 'broadcast') { adminBroadcast(); return; }
       if (action === 'app-broadcast') { adminAppBroadcast(); return; }
+      if (action === 'app-subs-refresh') { loadAdminAppSubs(); return; }
       if (action === 'app-test') { adminAppTest(); return; }
       if (action === 'broadcast-photo-clear') { clearBroadcastPhoto(); return; }
       if (action === 'broadcast-photo-remove') { removeBroadcastPhoto(b.getAttribute('data-idx')); return; }
