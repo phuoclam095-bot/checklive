@@ -284,3 +284,12 @@ Muốn có **cả hai**: chạy web CheckLive trên máy (hoặc Tunnel) → Cà
 
 
 > **Lỗi tải ảnh (Mất kết nối khi tải ảnh / HTTP 500):** kiểm tra workflow **CheckLive — Tải ảnh lên Telegram (Quản trị)** (`checklive-photo-upload.json`, webhook `checklive-upload-photo`) đã được import, node **Kiểm tra quyền admin** đã chọn credential Postgres và workflow đang **Active**. Nếu chưa Active, n8n trả HTTP 500 không có CORS nên trình duyệt báo mất kết nối. Có thể gõ link ảnh công khai vào ô link ảnh để gửi tạm khi chưa bật workflow tải ảnh.
+
+
+## Workflow CheckLive — Thông báo ứng dụng (OneSignal)
+
+- File: `checklive-app-push.json` — 8 node, webhook `checklive-app-push` (POST form-urlencoded, trả JSON + CORS `*`).
+- Chức năng: nhận `token` phiên admin, `mode=test` (gửi thử tới UID admin) hoặc `mode=broadcast` kèm `broadcast_uids`, `message`, `photo_url`; kiểm tra admin, đọc `onesignal_app_id` / `onesignal_api_key` / `site_url` trong `checklive_settings`, gọi OneSignal API `include_aliases.external_id` tới đúng các UID đã chọn, trả `{ok:true, recipients, id}` hoặc `{ok:false, error:'onesignal'|'no_onesignal'|'admin'|'uid'|'message'|'too_many', message}`.
+- Cách bật: Import from File → chọn `checklive-app-push.json` → node **Kiểm tra quyền admin** chọn credential Postgres → Save → **Active**.
+- Trong web: Quản trị → **Gửi thông báo Telegram cho nhiều UID** → tích **Gửi kèm thông báo ứng dụng (OneSignal)** hoặc bấm **🔔 Gửi thử thông báo ứng dụng** để kiểm tra thiết bị đã đăng nhập đúng UID admin + bấm 🔔 Nhận thông báo trên ứng dụng chưa.
+- Điều kiện nhận thông báo ứng dụng: `checklive_settings` có `onesignal_app_id` + `onesignal_api_key` (App API Key của OneSignal); thiết bị đăng nhập đúng UID Telegram trên web, bấm 🔔 **Nhận thông báo trên ứng dụng** và chọn **Cho phép**; trên iPhone phải cài vào Màn hình chính. OneSignal trả `recipients: 0` nghĩa là OneSignal đã nhận nhưng chưa có thiết bị nào của UID đó bật thông báo.

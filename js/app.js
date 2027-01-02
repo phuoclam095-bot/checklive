@@ -160,6 +160,13 @@
     if (up && /\/checklive-upload-photo\/?(\?.*)?$/i.test(up)) return up.replace(/\/checklive-upload-photo\/?(\?.*)?$/i, '/checklive-broadcast');
     return '';
   }
+  function appPushWebhookUrl() {
+    var u = String(cfg.APP_PUSH_URL || '').trim();
+    if (/^https?:\/\/[^\s]+$/i.test(u) && u.indexOf('YOUR-') === -1 && u.indexOf('YOUR_') === -1) return u;
+    var w = webhookUrl();
+    if (!w) return '';
+    return w.replace(/\/checklive-web\/?(\?.*)?$/i, '/checklive-app-push');
+  }
   // Gửi yêu cầu dạng form (không gây preflight CORS) tới webhook n8n.
   // Trả về {ok:true,...} hoặc {ok:false, error:'network'} — không bao giờ ném lỗi ra ngoài.
   function webCall(payload) {
@@ -213,6 +220,31 @@
       return res.json().then(function (d) {
         return (d && typeof d === 'object') ? d : { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' };
       }).catch(function () { return { ok: false, error: 'server', message: 'Máy chủ gửi thông báo trả dữ liệu không hợp lệ.' }; });
+    }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+  // Gửi thông báo ứng dụng OneSignal qua workflow checklive-app-push (thử tới UID admin hoặc gửi kèm thông báo Telegram).
+  function appPushCall(payload) {
+    var url = appPushWebhookUrl();
+    if (!url) return Promise.resolve({ ok: false, error: 'no_workflow' });
+    var data = Object.assign({}, payload || {});
+    if (state.token && data.token === undefined) data.token = state.token;
+    var body = new URLSearchParams();
+    Object.keys(data).forEach(function (k) {
+      var v = data[k];
+      if (v !== undefined && v !== null) body.set(k, String(v));
+    });
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      cache: 'no-store',
+    }).then(function (res) {
+      if (!res) return { ok: false, error: 'network' };
+      if (res.status === 404 || res.status === 405) return { ok: false, error: 'no_workflow' };
+      if (!res.ok) return { ok: false, error: 'server', message: 'Máy chủ thông báo ứng dụng trả lỗi HTTP ' + res.status + ' — kiểm tra workflow Thông báo ứng dụng đã Active và chọn credential Postgres.' };
+      return res.json().then(function (d) {
+        return (d && typeof d === 'object') ? d : { ok: false, error: 'server', message: 'Máy chủ thông báo ứng dụng trả dữ liệu không hợp lệ.' };
+      }).catch(function () { return { ok: false, error: 'server', message: 'Máy chủ thông báo ứng dụng trả dữ liệu không hợp lệ.' }; });
     }).catch(function () { return { ok: false, error: 'network' }; });
   }
   function oneSignalConfigured() {
@@ -2788,8 +2820,12 @@
       '<label class="field"><span>Hoặc dán link ảnh công khai (nếu không chọn ảnh từ máy)</span>' +
       '<input id="admin-broadcast-photo" type="url" maxlength="500" placeholder="Ví dụ: https://checklive.online/og-pr.png" autocomplete="off" spellcheck="false"></label>' +
       '<p class="form-hint">Tin sẽ được gửi qua bot Telegram tới đúng các UID trên. Nội dung hỗ trợ Markdown (**đậm**, `mã`, [chữ](https://...), ~~gạch~~). Chữ dài được tự chia thành nhiều tin (khoảng 2.800 ký tự mỗi tin). Chọn nhiều ảnh sẽ gửi thành album (tối đa 10 ảnh); nếu chữ ngắn ≤ 1024 ký tự sẽ làm chú thích ảnh, chữ dài hơn sẽ gửi ảnh/album rồi gửi tiếp các phần chữ. UID sai định dạng sẽ được báo lại; UID chưa từng bấm Start bot sẽ không nhận được.</p>' +
-      '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="broadcast">📨 Gửi thông báo Telegram</button></div>' +
-      '<p class="form-hint" id="admin-broadcast-result" hidden></p></div>';
+      '<label class="check-row"><input type="checkbox" id="admin-broadcast-app" checked><span>Gửi kèm thông báo ứng dụng (OneSignal) tới các UID đã chọn — chỉ tới thiết bị đã bật thông báo trên app</span></label>' +
+      '<p class="form-hint">Nút 🔔 Gửi thử gửi thông báo ứng dụng tới riêng UID admin (dùng nội dung ở trên nếu có) để kiểm tra thiết bị đã bật thông báo chưa.</p>' +
+      '<div class="form-actions"><button class="btn btn-primary" type="button" data-admin-action="broadcast">📨 Gửi thông báo Telegram</button>' +
+      '<button class="btn" type="button" data-admin-action="app-test">🔔 Gửi thử thông báo ứng dụng</button></div>' +
+      '<p class="form-hint" id="admin-broadcast-result" hidden></p>' +
+      '<p class="form-hint" id="admin-app-test-result" hidden></p></div>';
     var daily = Array.isArray(d && d.daily) ? d.daily : [];
     if (daily.length) {
       html += '<div class="admin-section"><h4>📈 Doanh thu 14 ngày gần nhất</h4><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Ngày</th><th>Doanh thu</th><th>Đơn</th></tr></thead><tbody>' +
@@ -3008,6 +3044,19 @@
     if (e === 'action') return 'Thao tác chưa được hỗ trợ.';
     return (res && res.message) ? String(res.message) : 'Không thực hiện được. Kiểm tra kết nối và thử lại.';
   }
+  function appPushError(res) {
+    var e = res && res.error;
+    if (e === 'admin') return 'Tài khoản này không có quyền quản trị.';
+    if (e === 'no_onesignal') return (res && res.message) ? String(res.message) : 'Chưa cấu hình OneSignal trong CSDL (onesignal_app_id / onesignal_api_key).';
+    if (e === 'onesignal') return (res && res.message) ? String(res.message) : 'OneSignal không nhận thông báo.';
+    if (e === 'message') return 'Chưa nhập nội dung thông báo.';
+    if (e === 'uid') return 'Chưa có UID nhận hợp lệ.';
+    if (e === 'too_many') return 'Quá 500 UID trong một lần gửi — hãy chia thành nhiều lần.';
+    if (e === 'no_workflow') return 'Workflow thông báo ứng dụng chưa Active trong n8n — import n8n/checklive-app-push.json, chọn credential Postgres, Save + Active.';
+    if (e === 'network') return 'Không kết nối được máy chủ thông báo ứng dụng. Kiểm tra mạng rồi thử lại.';
+    if (e === 'server') return (res && res.message) ? String(res.message) : 'Máy chủ thông báo ứng dụng đang gặp lỗi — kiểm tra workflow Thông báo ứng dụng trong n8n.';
+    return (res && res.message) ? String(res.message) : 'Không gửi được thông báo ứng dụng.';
+  }
   function reloadAdminData() {
     state.adminGifts = null;
     state.adminFeedback = null;
@@ -3222,7 +3271,9 @@
         return;
       }
     }
-    if (!window.confirm('Gửi thông báo Telegram tới danh sách UID đã chọn/dán?' + (photosToSend.length ? ('\nKèm ' + photosToSend.length + ' ảnh.') : ''))) return;
+    var appCb = $('#admin-broadcast-app');
+    var appWanted = !appCb || !!appCb.checked;
+    if (!window.confirm('Gửi thông báo Telegram' + (appWanted ? ' + thông báo ứng dụng' : '') + ' tới danh sách UID đã chọn/dán?' + (photosToSend.length ? ('\nKèm ' + photosToSend.length + ' ảnh.') : ''))) return;
     var btn = document.querySelector('[data-admin-action="broadcast"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi…'; }
     var payload = { broadcast_uids: uids, message: message, photo_url: photoParam };
@@ -3232,9 +3283,12 @@
       }
       return res;
     }).then(function (res) {
-      if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
-      if (res && res.error === 'auth') { authExpired(); return; }
+      if (res && res.error === 'auth') {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
+        authExpired(); return;
+      }
       if (!res || res.ok !== true) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
         var err = adminActionError(res);
         if (result) { result.hidden = false; result.textContent = '❌ ' + err; }
         toast('warn', '⚠️', 'Chưa gửi được thông báo', err);
@@ -3254,11 +3308,55 @@
         }).join('; ');
       }
       var txt = '✅ Đã gửi tới ' + sent + ' UID.' + (photosSent > 0 ? (' Kèm ' + photosSent + ' ảnh.') : '') + (chunks > 1 ? (' Chữ dài được chia thành ' + chunks + ' tin.') : '') + (invalid.length ? (' Bỏ qua ' + invalid.length + ' UID không hợp lệ: ' + invalid.slice(0, 10).join(', ')) : '') + failText;
-      if (result) { result.hidden = false; result.textContent = txt; }
       if (failedCount > 0) {
         toast('warn', '⚠️', 'Đã gửi nhưng có lỗi', 'Gửi được ' + sent + ' UID, lỗi ' + failedCount + ' UID' + (failed[0] ? (': ' + String(failed[0].error || '')) : '.'));
       } else {
         toast('live', '📨', 'Đã gửi thông báo Telegram', 'Đã gửi tới ' + sent + ' UID' + (photosSent > 0 ? (' kèm ' + photosSent + ' ảnh') : '') + (chunks > 1 ? (' · ' + chunks + ' tin chữ') : '') + (invalid.length ? (' · ' + invalid.length + ' UID không hợp lệ bị bỏ qua.') : '.'));
+      }
+      if (!appWanted) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
+        if (result) { result.hidden = false; result.textContent = txt; }
+        return;
+      }
+      var appPayload = { mode: 'broadcast', broadcast_uids: uids, message: message, photo_url: photoParam };
+      return appPushCall(appPayload).then(function (ares) {
+        if (btn) { btn.disabled = false; btn.textContent = '📨 Gửi thông báo Telegram'; }
+        if (ares && ares.error === 'auth') { authExpired(); return; }
+        if (ares && ares.ok === true) {
+          var n = Number(ares.recipients || 0);
+          txt += n > 0 ? (' 🔔 Đã đẩy thông báo ứng dụng tới ' + n + ' thiết bị.') : (' 🔔 OneSignal đã nhận nhưng chưa có thiết bị nào của UID đã chọn bật thông báo ứng dụng.');
+          if (result) { result.hidden = false; result.textContent = txt; }
+          if (n <= 0) toast('warn', '🔔', 'Chưa có thiết bị nhận thông báo ứng dụng', 'OneSignal đã nhận nhưng chưa có thiết bị nào của UID đã chọn bật thông báo ứng dụng.');
+        } else {
+          var appErr = appPushError(ares);
+          txt += ' ⚠️ Thông báo ứng dụng: ' + appErr;
+          if (result) { result.hidden = false; result.textContent = txt; }
+          toast('warn', '🔔', 'Chưa gửi được thông báo ứng dụng', appErr);
+        }
+      });
+    });
+  }
+  function adminAppTest() {
+    if (!isLoggedIn()) { authExpired(); return; }
+    var msgEl = $('#admin-broadcast-msg');
+    var message = msgEl ? String(msgEl.value || '').trim() : '';
+    var resEl = $('#admin-app-test-result');
+    var btn = document.querySelector('[data-admin-action="app-test"]');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang gửi thử…'; }
+    appPushCall({ mode: 'test', message: message }).then(function (res) {
+      if (btn) { btn.disabled = false; btn.textContent = '🔔 Gửi thử thông báo ứng dụng'; }
+      if (res && res.error === 'auth') { authExpired(); return; }
+      if (res && res.ok === true) {
+        var n = Number(res.recipients || 0);
+        var okText = n > 0
+          ? ('✅ OneSignal báo đã gửi tới ' + n + ' thiết bị của UID admin. Hãy xem thông báo trên thiết bị đã bật thông báo ứng dụng.')
+          : ('⚠️ OneSignal đã nhận nhưng chưa có thiết bị nào của UID admin bật thông báo ứng dụng. Hãy đăng nhập đúng UID admin trên thiết bị → bấm 🔔 Nhận thông báo trên ứng dụng → Cho phép.');
+        if (resEl) { resEl.hidden = false; resEl.textContent = okText; }
+        toast(n > 0 ? 'live' : 'warn', '🔔', n > 0 ? 'Đã gửi thử thông báo ứng dụng' : 'Chưa có thiết bị nhận thông báo ứng dụng', n > 0 ? ('Gửi tới ' + n + ' thiết bị.') : 'Thiết bị chưa bật thông báo ứng dụng cho UID admin.');
+      } else {
+        var err = appPushError(res);
+        if (resEl) { resEl.hidden = false; resEl.textContent = '❌ ' + err; }
+        toast('warn', '⚠️', 'Chưa gửi được thông báo ứng dụng', err);
       }
     });
   }
@@ -3285,6 +3383,7 @@
       if (!b) return;
       var action = b.getAttribute('data-admin-action');
       if (action === 'broadcast') { adminBroadcast(); return; }
+      if (action === 'app-test') { adminAppTest(); return; }
       if (action === 'broadcast-photo-clear') { clearBroadcastPhoto(); return; }
       if (action === 'broadcast-photo-remove') { removeBroadcastPhoto(b.getAttribute('data-idx')); return; }
       var uid = String(b.getAttribute('data-uid') || '').trim();
