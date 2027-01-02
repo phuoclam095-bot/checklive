@@ -2810,11 +2810,12 @@
       '<div class="admin-stat"><small>Nick đang theo dõi</small><strong>' + esc(String(st.targets_total || 0)) + '</strong><small>Live ' + esc(String(st.targets_live || 0)) + ' · Die ' + esc(String(st.targets_die || 0)) + ' · Chờ ' + esc(String(st.targets_pending || 0)) + ' · Tạm dừng ' + esc(String(st.targets_paused || 0)) + '</small></div>' +
       '<div class="admin-stat"><small>Nick lỗi quét</small><strong>' + esc(String(st.targets_error || 0)) + '</strong><small>Kiểm tra lại nick lỗi / cookie Facebook</small></div>' +
       '<div class="admin-stat"><small>Thành viên</small><strong>' + esc(String(st.members_total || 0)) + '</strong><small>Gói còn hạn ' + esc(String(st.members_paid || 0)) + ' · Dùng thử ' + esc(String(st.members_trial || 0)) + '</small></div>' +
+      (st.online_now !== undefined ? '<div class="admin-stat"><small>Khách đang dùng web</small><strong>' + esc(String(st.online_now || 0)) + '</strong><small>Hoạt động trong 2 phút gần nhất</small></div>' : '') +
       '<div class="admin-stat"><small>Tổng số dư ví</small><strong>' + esc(fmtVnd(st.wallet_total || 0)) + '</strong></div>' +
       '<div class="admin-stat"><small>Góp ý / báo lỗi mới</small><strong>' + esc(String(st.feedback_new || 0)) + '</strong><small>Tổng: ' + esc(String(st.feedback_total || 0)) + ' · Mã quà tặng đang bật: ' + esc(String(st.gift_codes_active || 0)) + '</small></div>' +
       '</div></div>';
     var users = Array.isArray(d && d.users) ? d.users : [];
-    html += '<div class="admin-section"><h4>👥 Người dùng Telegram — tên, số UID và danh sách UID đang theo dõi</h4>';
+    html += '<div class="admin-section"><h4>👥 Người dùng Telegram — tên, số UID, trạng thái dùng web và danh sách UID đang theo dõi</h4>';
     if (!users.length) {
       html += '<p class="form-hint">Chưa có tài khoản Telegram nào.</p>';
     } else {
@@ -2826,6 +2827,7 @@
         var head = '<div class="admin-user-head"><strong>' + esc(u.name || '(chưa có tên)') + '</strong>' +
           '<span class="meta-chip">🆔 Telegram: <b>' + esc(tuid) + '</b></span>' +
           (u.is_admin ? '<span class="meta-chip">👑 Admin</span>' : '') +
+          (typeof u.online === 'boolean' ? (u.online ? '<span class="meta-chip">🟢 Đang dùng web</span>' : (u.last_seen_at ? '<span class="meta-chip">🕒 Vào web gần nhất: ' + esc(fmtAbs(u.last_seen_at)) + '</span>' : '<span class="meta-chip">⚪ Chưa vào web</span>')) : '') +
           '<span class="meta-chip">' + esc(accessText[u.is_admin ? 'admin' : u.access] || 'Chưa rõ') + '</span>' +
           ((!u.is_admin && u.paid_until) ? '<span class="meta-chip">📅 Hạn: ' + esc(fmtAbs(u.paid_until)) + '</span>' : '') +
           '<span class="meta-chip">📋 <b>' + esc(String(Number(u.target_count || 0))) + '</b> nick · <b>' + esc(String(Number(u.uid_count || 0))) + '</b> UID</span></div>';
